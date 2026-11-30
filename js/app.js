@@ -1,10 +1,11 @@
 import { abrirDB, contar, pedirPersistencia, getAjuste, setAjuste, ALMACENES } from './db.js';
 import { esc } from './util.js';
 import * as Ejercicios from './ejercicios.js';
+import * as Sesion from './sesion.js';
 
-export const APP_VERSION = '0.2.0';
+export const APP_VERSION = '0.3.0';
 
-const vista = document.getElementById('vista');
+let vista = document.getElementById('vista');
 const titulo = document.getElementById('titulo');
 
 
@@ -12,21 +13,11 @@ const titulo = document.getElementById('titulo');
 
 const vistas = {
   async entrenar() {
-    const sesiones = await contar('sesiones');
-    return `
-      <section class="card">
-        <h2>Entreno de hoy</h2>
-        <p>Aquí vas a iniciar tus sesiones, registrar series, reps, segundos y peso. Llega en el paso 3.</p>
-      </section>
-      <section class="card">
-        <div class="fila"><h2>Vacío abdominal</h2><span class="pill">Paso 5</span></div>
-        <p>Temporizador por repetición con descanso ajustable.</p>
-      </section>
-      <section class="card">
-        <div class="fila"><h2>Kegel</h2><span class="pill">Paso 6</span></div>
-        <p>Contracciones cortas y largas guiadas con sonido.</p>
-      </section>
-      <p class="muted">Sesiones registradas: ${sesiones}</p>`;
+    return Sesion.vistaInicio();
+  },
+
+  async sesion(id) {
+    return Sesion.vistaSesion(id);
   },
 
   async ejercicios(accion, id) {
@@ -71,21 +62,38 @@ const vistas = {
   },
 };
 
-const TITULOS = { entrenar: 'Entrenar', ejercicios: 'Ejercicios', progreso: 'Progreso', ajustes: 'Ajustes' };
+const TITULOS = { entrenar: 'Entrenar', sesion: 'Entreno', ejercicios: 'Ejercicios', progreso: 'Progreso', ajustes: 'Ajustes' };
 
 const SUBTITULOS = { nuevo: 'Nuevo ejercicio', editar: 'Editar ejercicio' };
 
-async function mostrar(hash) {
+let limpiar = () => {};
+let turno = 0;
+
+async function mostrar(hash, { mantenerScroll = false } = {}) {
   let [ruta, ...args] = (hash || '').split('/');
   if (!vistas[ruta]) ruta = 'entrenar';
+  const miTurno = ++turno;
   titulo.textContent = SUBTITULOS[args[0]] || TITULOS[ruta];
-  document.querySelectorAll('.tab').forEach((t) => t.classList.toggle('activo', t.dataset.ruta === ruta));
+  const tabRuta = ruta === 'sesion' ? 'entrenar' : ruta;
+  document.querySelectorAll('.tab').forEach((t) => t.classList.toggle('activo', t.dataset.ruta === tabRuta));
+  let html;
   try {
-    vista.innerHTML = await vistas[ruta](...args);
-    window.scrollTo(0, 0);
+    html = await vistas[ruta](...args);
   } catch (err) {
-    vista.innerHTML = `<section class="card"><h2>Algo falló</h2><p>${esc(err.message)}</p></section>`;
+    html = `<section class="card"><h2>Algo falló</h2><p>${esc(err.message)}</p></section>`;
   }
+  if (miTurno !== turno) return; // llegó otra navegación mientras cargaba
+  limpiar();
+  limpiar = () => {};
+  // Reemplazar el contenedor quita los listeners de la pantalla anterior
+  const nueva = vista.cloneNode(false);
+  vista.replaceWith(nueva);
+  vista = nueva;
+  const y = window.scrollY;
+  vista.innerHTML = html;
+  window.scrollTo(0, mantenerScroll ? y : 0);
+  if (ruta === 'entrenar') limpiar = Sesion.montarInicio(vista);
+  if (ruta === 'sesion') limpiar = Sesion.montarSesion(vista, args[0], () => mostrar(hash, { mantenerScroll: true }));
   enlazar();
 }
 
@@ -96,8 +104,14 @@ function enlazar() {
       ev.preventDefault();
       const err = formEj.querySelector('[data-error]');
       try {
-        await Ejercicios.guardarDesdeFormulario(formEj);
-        location.hash = 'ejercicios';
+        const nuevoEj = await Ejercicios.guardarDesdeFormulario(formEj);
+        const activa = await Sesion.sesionActivaId();
+        if (location.hash.endsWith('/volver') && activa) {
+          await Sesion.agregarEjercicioASesion(activa, nuevoEj);
+          location.hash = `sesion/${activa}`;
+        } else {
+          location.hash = 'ejercicios';
+        }
       } catch (e) {
         err.textContent = e.message;
         err.hidden = false;

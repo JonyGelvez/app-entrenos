@@ -86,9 +86,10 @@ export async function guardarDesdeFormulario(form) {
   if (repetido) throw new Error('Ya tienes un ejercicio con ese nombre.');
 
   const previo = id ? await obtener('ejercicios', id) : null;
+  const idFinal = id || nuevoId();
   await guardar('ejercicios', {
     ...(previo || {}),
-    id: id || nuevoId(),
+    id: idFinal,
     nombre,
     tipo: datos.get('tipo') === 'tiempo' ? 'tiempo' : 'reps',
     usaPeso: datos.get('usaPeso') === 'on',
@@ -96,6 +97,7 @@ export async function guardarDesdeFormulario(form) {
     creado: previo?.creado || new Date().toISOString(),
     editado: new Date().toISOString(),
   });
+  return idFinal;
 }
 
 // No se elimina de verdad: se archiva para que el historial conserve su nombre.

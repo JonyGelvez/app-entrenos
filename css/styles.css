@@ -35,7 +35,7 @@ body { min-height: 100dvh; }
 .topbar h1 { margin: 0; font-size: 1.4rem; }
 
 .vista {
-  padding: 4px 16px calc(var(--tabbar-h) + env(safe-area-inset-bottom) + 24px);
+  padding: 4px 16px calc(var(--tabbar-h) + env(safe-area-inset-bottom) + 100px);
   max-width: 640px; margin: 0 auto;
 }
 
@@ -113,3 +113,71 @@ a.item:active { background: var(--surface-2); }
 }
 .form label.opcion input { width: 20px; height: 20px; accent-color: var(--accent); }
 .error { color: var(--danger); margin: 0; }
+
+/* ---------- Paso 3: entrenos ---------- */
+.seccion { margin: 24px 0 10px; font-size: 1rem; color: var(--muted); font-weight: 600; }
+.campo { display: flex; flex-direction: column; gap: 6px; font-weight: 600; }
+.campo input, .campo select, .campo textarea {
+  font: inherit; font-weight: 400; color: var(--text);
+  background: var(--surface-2); border: 1px solid transparent; border-radius: 12px;
+  padding: 10px 12px; min-height: 48px; width: 100%;
+}
+.campo textarea { background: var(--surface); }
+
+.mini {
+  appearance: none; border: 0; cursor: pointer; font: inherit; font-weight: 600;
+  min-width: 44px; min-height: 40px; padding: 0 10px; border-radius: 10px;
+  background: var(--surface-2); color: var(--text);
+}
+.mini.activo { background: var(--danger); color: #fff; }
+
+.anterior { font-size: .9rem; margin: 2px 0 10px !important; }
+
+.serie {
+  display: grid; grid-template-columns: 40px 1fr 1.4fr 48px; gap: 8px; align-items: center;
+  padding: 6px 0; border-radius: 10px;
+}
+.serie.cabecera { font-size: .8rem; color: var(--muted); padding: 0; }
+.serie .n { text-align: center; font-weight: 700; color: var(--muted); }
+.serie input {
+  font: inherit; font-size: 1.1rem; text-align: center; color: var(--text);
+  background: var(--surface-2); border: 1px solid transparent; border-radius: 10px;
+  min-height: 44px; width: 100%; min-width: 0; padding: 0 6px;
+}
+.serie input:focus { outline: 2px solid var(--accent); }
+.serie .valor { display: flex; gap: 6px; min-width: 0; }
+.serie .check {
+  appearance: none; border: 0; cursor: pointer; font-size: 1.2rem; font-weight: 700;
+  height: 44px; border-radius: 10px; background: var(--surface-2); color: var(--muted);
+}
+.serie.hecho { background: rgba(74, 222, 128, .12); }
+.serie.hecho .check { background: var(--accent); color: var(--accent-ink); }
+.ej .btn { margin-top: 8px; min-height: 44px; }
+
+.selector {
+  position: fixed; inset: 0; z-index: 30; background: rgba(0,0,0,.6);
+  display: flex; align-items: flex-end;
+}
+.selector-caja {
+  width: 100%; max-height: 80dvh; display: flex; flex-direction: column; gap: 12px;
+  background: var(--surface); border-radius: 20px 20px 0 0;
+  padding: 16px 16px calc(16px + env(safe-area-inset-bottom));
+}
+.selector-caja h2 { margin: 0; font-size: 1.1rem; }
+.selector-lista { overflow-y: auto; display: flex; flex-direction: column; gap: 6px; }
+.opcion-ej {
+  appearance: none; border: 0; cursor: pointer; font: inherit; color: var(--text); text-align: left;
+  display: flex; justify-content: space-between; align-items: center;
+  min-height: 52px; padding: 0 14px; border-radius: 12px; background: var(--surface-2);
+}
+
+.descanso {
+  position: fixed; left: 12px; right: 12px; z-index: 25;
+  bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom) + 10px);
+  display: flex; align-items: center; gap: 8px;
+  background: var(--accent); color: var(--accent-ink);
+  border-radius: var(--radius); padding: 10px 10px 10px 16px;
+  box-shadow: 0 8px 24px rgba(0,0,0,.45); font-weight: 600;
+}
+.descanso .num { font-size: 1.4rem; margin-right: auto; }
+.descanso .mini { background: rgba(0,0,0,.15); color: var(--accent-ink); }
