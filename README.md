@@ -4,6 +4,29 @@ App personal para registrar entrenamientos en casa: series y reps, ejercicios po
 
 Es una PWA (app web instalable): HTML, CSS y JavaScript sin dependencias. Los datos se guardan en el celular con IndexedDB y la app funciona sin internet.
 
+## Qué hace (versión 1.0)
+
+- Entrenos con fecha y hora: series con reps, segundos y peso; descanso con sonido; cronómetro para ejercicios por tiempo.
+- Ejercicios propios con rango objetivo de reps o segundos.
+- Rutinas importadas pegando texto (formato abajo).
+- Vacío abdominal: cuenta los segundos de cada rep y los guarda solo; reps, objetivo y descanso ajustables.
+- Kegel guiado: contracciones largas y cortas con pitidos de contraer y relajar; tiempos ajustables.
+- Progreso: récords, gráficas y sugerencias de progresión (doble progresión, regla 2 por 2 del ACSM).
+- Exportar CSV, copiar resumen para el chat, respaldo JSON (a Google Drive desde el menú de compartir) y restaurar.
+
+## Formato para importar rutinas
+
+```
+RUTINA: Full body A
+DESCANSO: 90s
+- Sentadillas | reps | 3x10-15 | 7kg
+- Flexiones | reps | 3x8-12
+- Plancha | tiempo | 3x30s
+NOTA: Bajar en 3 segundos en sentadillas
+```
+
+Cada ejercicio: `nombre | reps o tiempo | series x reps (rango 8-12 o segundos 30s) | peso opcional`.
+
 ## Probar en el computador
 
 ```bash
@@ -27,6 +50,12 @@ Abre http://localhost:8000.
 
 - `index.html`, `css/styles.css`: interfaz.
 - `js/app.js`: navegación, vistas y actualizaciones.
+- `js/sesion.js`: registrar entrenos y descanso.
+- `js/rutinas.js`: importar y empezar rutinas.
+- `js/guiadas.js`: vacío abdominal y Kegel.
+- `js/progreso.js`: historial, récords, gráficas, sugerencias y resumen.
+- `js/exportar.js`: CSV, respaldo y restauración.
+- `js/sonido.js`: pitidos y vibración.
 - `js/db.js`: base de datos local. Para cambiar su estructura, sube `DB_VERSION` y añade una migración.
 - `sw.js`: funcionamiento sin internet y actualizaciones.
 - `manifest.webmanifest`, `icons/`: instalación en el celular.

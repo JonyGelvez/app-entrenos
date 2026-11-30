@@ -104,3 +104,19 @@ export async function pedirPersistencia() {
   if (await navigator.storage.persisted()) return true;
   return navigator.storage.persist();
 }
+
+// Reemplaza todo el contenido de los almacenes en una sola transacción (para restaurar).
+export async function reemplazarTodo(datos) {
+  const db = await abrirDB();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(ALMACENES, 'readwrite');
+    for (const nombre of ALMACENES) {
+      const st = tx.objectStore(nombre);
+      st.clear();
+      for (const fila of datos[nombre] || []) st.put(fila);
+    }
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+    tx.onabort = () => reject(tx.error || new Error('Restauración cancelada'));
+  });
+}

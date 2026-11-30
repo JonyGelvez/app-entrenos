@@ -130,19 +130,38 @@ export async function vistaInicio() {
       </a>`;
   }));
 
+  const rutinas = (await todos('rutinas')).sort((a, b) => b.creado.localeCompare(a.creado));
+  const listaRutinas = rutinas.map((r) => `
+    <div class="card compacta">
+      <div class="fila">
+        <div>
+          <h2>${esc(r.nombre)}</h2>
+          <p>${r.items.map((i) => esc(ejercicios.get(i.ejercicioId)?.nombre || '?')).join(', ')}</p>
+        </div>
+        <span class="acciones">
+          <button class="mini" data-accion="borrar-rutina" data-id="${r.id}" aria-label="Borrar rutina">🗑</button>
+          ${activa ? '' : `<button class="mini acento" data-accion="empezar-rutina" data-id="${r.id}">▶</button>`}
+        </span>
+      </div>
+    </div>`).join('');
+
   return `
     ${activa
-      ? `<a class="btn btn-primario btn-bloque" href="#sesion/${activa}">▶ Continuar entreno</a>`
-      : `<button class="btn btn-primario btn-bloque" data-accion="iniciar">▶ Iniciar entreno</button>`}
-    <div style="height:16px"></div>
-    <section class="card">
-      <div class="fila"><h2>Vacío abdominal</h2><span class="pill">Pronto</span></div>
-      <p>Temporizador por repetición con descanso ajustable.</p>
-    </section>
-    <section class="card">
-      <div class="fila"><h2>Kegel</h2><span class="pill">Pronto</span></div>
-      <p>Contracciones cortas y largas guiadas con sonido.</p>
-    </section>
+      ? `<a class="btn btn-primario btn-bloque btn-xl" href="#sesion/${activa}">▶ Continuar entreno</a>`
+      : `<button class="btn btn-primario btn-bloque btn-xl" data-accion="iniciar">▶ Entreno libre</button>`}
+    <p class="error" data-error hidden></p>
+
+    <div class="atajos">
+      <a class="card item atajo" href="#vacio"><span class="ico">🫁</span><span>Vacío abdominal</span></a>
+      <a class="card item atajo" href="#kegel"><span class="ico">⏱️</span><span>Kegel</span></a>
+    </div>
+
+    <div class="fila seccion-fila">
+      <h3 class="seccion">Mis rutinas</h3>
+      <a class="mini enlace" href="#rutinas/importar">+ Importar</a>
+    </div>
+    ${listaRutinas || '<p class="muted">Pega una rutina del chat con "+ Importar" y empiézala con un toque.</p>'}
+
     <h3 class="seccion">Últimos entrenos</h3>
     ${tarjetas.join('') || '<p class="muted">Todavía no hay entrenos terminados.</p>'}`;
 }
@@ -177,7 +196,7 @@ export async function vistaSesion(id) {
         <span class="n">${i + 1}</span>
         ${conPeso ? `<input inputmode="decimal" data-campo="pesoKg" value="${s.pesoKg ?? ''}" placeholder="kg" aria-label="Peso en kg">` : '<span></span>'}
         <div class="valor">
-          <input inputmode="numeric" data-campo="${tiempo ? 'segundos' : 'reps'}" value="${(tiempo ? s.segundos : s.reps) ?? ''}" placeholder="${tiempo ? 'seg' : 'reps'}" aria-label="${tiempo ? 'Segundos' : 'Repeticiones'}">
+          <input inputmode="numeric" data-campo="${tiempo ? 'segundos' : 'reps'}" value="${(tiempo ? s.segundos : s.reps) ?? ''}" placeholder="${esc(s.objetivo || (tiempo ? 'seg' : 'reps'))}" aria-label="${tiempo ? 'Segundos' : 'Repeticiones'}">
           ${tiempo ? `<button class="mini" data-accion="crono" aria-label="Cronómetro">⏱</button>` : ''}
         </div>
         <button class="check" data-accion="check" aria-label="Marcar serie hecha">✓</button>
@@ -189,6 +208,8 @@ export async function vistaSesion(id) {
           <h2>${esc(ej.nombre)}</h2>
           <button class="mini" data-accion="quitar-ej" aria-label="Quitar ejercicio">✕</button>
         </div>
+        ${ej.repsMax ? `<p class="anterior">Objetivo: ${ej.repsMin}${ej.repsMax !== ej.repsMin ? `-${ej.repsMax}` : ''} reps</p>` : ''}
+        ${tiempo && ej.objetivoSeg ? `<p class="anterior">Objetivo: ${ej.objetivoSeg} s</p>` : ''}
         ${prev ? `<p class="anterior">Anterior: ${esc(resumenSeries(prev.lista, ej))}</p>` : ''}
         <div class="serie cabecera">
           <span>Serie</span><span>${conPeso ? 'Kg' : ''}</span><span>${tiempo ? 'Segundos' : 'Reps'}</span><span></span>
@@ -326,6 +347,14 @@ export function montarSesion(vista, id, recargar) {
     if (accion === 'check') {
       const s = await obtener('series', fila.dataset.serie);
       leerFila(fila, s);
+      // Si la dejó vacía y hay objetivo de la rutina, se usa el objetivo
+      if (!s.hecho && s.objetivo) {
+        const n = parseInt(s.objetivo, 10);
+        if (s.objetivo.endsWith('s') && !s.segundos) s.segundos = n;
+        else if (!s.objetivo.endsWith('s') && !s.reps) s.reps = n;
+        const inp = fila.querySelector('[data-campo=reps], [data-campo=segundos]');
+        if (inp && !inp.value) inp.value = s.objetivo.endsWith('s') ? s.segundos : s.reps;
+      }
       if (crono.serieId === s.id) pararCrono(fila, s);
       s.hecho = !s.hecho;
       await guardar('series', s);

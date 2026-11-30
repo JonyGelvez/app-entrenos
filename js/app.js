@@ -2,140 +2,261 @@ import { abrirDB, contar, pedirPersistencia, getAjuste, setAjuste, ALMACENES } f
 import { esc } from './util.js';
 import * as Ejercicios from './ejercicios.js';
 import * as Sesion from './sesion.js';
+import * as Rutinas from './rutinas.js';
+import * as Guiadas from './guiadas.js';
+import * as Progreso from './progreso.js';
+import * as Exportar from './exportar.js';
+import { desbloquearAudio } from './sonido.js';
 
-export const APP_VERSION = '0.3.0';
+export const APP_VERSION = '1.0.0';
 
 let vista = document.getElementById('vista');
 const titulo = document.getElementById('titulo');
 
-
 // ---------- Vistas ----------
+// Cada ruta devuelve { html, titulo?, tab?, montar? }
 
 const vistas = {
   async entrenar() {
-    return Sesion.vistaInicio();
+    return { html: await Sesion.vistaInicio(), montar: montarEntrenar };
   },
 
   async sesion(id) {
-    return Sesion.vistaSesion(id);
+    return { html: await Sesion.vistaSesion(id), titulo: 'Entreno', tab: 'entrenar',
+      montar: (v, recargar) => Sesion.montarSesion(v, id, recargar) };
+  },
+
+  async rutinas() {
+    return { html: await Rutinas.vistaImportar(), titulo: 'Importar rutina', tab: 'entrenar', montar: Rutinas.montarImportar };
+  },
+
+  async vacio() {
+    return { html: await Guiadas.vistaVacio(), titulo: 'Vacío abdominal', tab: 'entrenar', montar: Guiadas.montarVacio };
+  },
+
+  async kegel() {
+    return { html: await Guiadas.vistaKegel(), titulo: 'Kegel', tab: 'entrenar', montar: Guiadas.montarKegel };
   },
 
   async ejercicios(accion, id) {
-    if (accion === 'nuevo') return Ejercicios.vistaFormulario(null);
-    if (accion === 'editar') return Ejercicios.vistaFormulario(id);
-    return Ejercicios.vistaLista();
+    if (accion === 'nuevo') return { html: await Ejercicios.vistaFormulario(null), titulo: 'Nuevo ejercicio', montar: montarFormEjercicio };
+    if (accion === 'editar') return { html: await Ejercicios.vistaFormulario(id), titulo: 'Editar ejercicio', montar: montarFormEjercicio };
+    return { html: await Ejercicios.vistaLista(), montar: montarListaEjercicios };
   },
 
-  async progreso() {
-    return `
-      <section class="card">
-        <h2>Historial y progreso</h2>
-        <p>Gráficas, récords y sugerencias de cuándo subir. Llega en el paso 7.</p>
-      </section>`;
+  async progreso(sub, id) {
+    if (sub === 'ej') {
+      const ej = await (await import('./db.js')).obtener('ejercicios', id);
+      return { html: await Progreso.vistaEjercicio(id), titulo: ej?.nombre || 'Progreso' };
+    }
+    return { html: await Progreso.vistaProgreso(), montar: montarProgreso };
   },
 
   async ajustes() {
     const persistente = navigator.storage?.persisted ? await navigator.storage.persisted() : false;
     const est = navigator.storage?.estimate ? await navigator.storage.estimate() : null;
     const usadoKB = est ? Math.round((est.usage || 0) / 1024) : '?';
-    const conteos = await Promise.all(ALMACENES.filter((a) => a !== 'ajustes').map(async (a) => `${a}: ${await contar(a)}`));
+    const conteos = await Promise.all(['sesiones', 'ejercicios', 'rutinas', 'guiadas'].map(async (a) => [a, await contar(a)]));
+    const c = Object.fromEntries(conteos);
     const instalada = window.matchMedia('(display-mode: standalone)').matches;
     const primeraVez = await getAjuste('primerUso');
+    const ultimo = await getAjuste('ultimoRespaldo');
+    const diasDesde = ultimo ? Math.floor((Date.now() - new Date(ultimo)) / 864e5) : null;
 
-    return `
+    const html = `
       <section class="card">
-        <h2>Datos en este celular</h2>
-        <p>Almacenamiento protegido: <strong>${persistente ? 'sí' : 'no'}</strong></p>
-        <p>Espacio usado: ${usadoKB} KB</p>
-        <p class="muted">${esc(conteos.join(' · '))}</p>
-        ${persistente ? '' : '<button id="btn-persistir" class="btn btn-bloque" style="margin-top:12px">Proteger mis datos</button>'}
+        <h2>Respaldo en Google Drive</h2>
+        <p>Guarda una copia completa. En el menú que aparece, elige <b>Drive</b> y la carpeta que quieras.</p>
+        <p class="${diasDesde === null || diasDesde > 7 ? 'error' : 'muted'}">${ultimo ? `Último respaldo: hace ${diasDesde === 0 ? 'menos de un día' : `${diasDesde} ${diasDesde === 1 ? 'día' : 'días'}`}` : 'Aún no has hecho ningún respaldo.'}</p>
+        <button class="btn btn-primario btn-bloque" data-accion="respaldar" style="margin-top:12px">☁️ Respaldar ahora</button>
+        <label class="btn btn-bloque archivo" style="margin-top:8px">
+          ♻️ Restaurar desde archivo
+          <input type="file" accept="application/json,.json" data-accion="restaurar" hidden>
+        </label>
+        <p class="muted" style="margin-top:8px">Restaurar reemplaza todos los datos de este celular por los del archivo.</p>
       </section>
       <section class="card">
-        <h2>Respaldo</h2>
-        <p>Exportar a CSV y copia en Google Drive llegan en el paso 8.</p>
+        <h2>Exportar</h2>
+        <p>CSV con todos tus entrenos, vacío y Kegel. Se abre en Excel o Google Sheets.</p>
+        <button class="btn btn-bloque" data-accion="csv" style="margin-top:12px">📄 Exportar CSV</button>
+        <button class="btn btn-bloque" data-accion="copiar-resumen" style="margin-top:8px">📋 Copiar resumen para el chat</button>
+      </section>
+      <p class="muted centrado" data-estado ${avisoAjustes ? '' : 'hidden'}>${esc(avisoAjustes)}</p>
+      <section class="card">
+        <h2>Datos en este celular</h2>
+        <p>${c.sesiones} entrenos · ${c.ejercicios} ejercicios · ${c.rutinas} rutinas · ${c.guiadas} sesiones de vacío y Kegel</p>
+        <p class="muted">Almacenamiento protegido: ${persistente ? 'sí' : 'no'} · ${usadoKB} KB usados</p>
+        ${persistente ? '' : '<button id="btn-persistir" class="btn btn-bloque" style="margin-top:12px">Proteger mis datos</button>'}
       </section>
       <section class="card">
         <h2>Acerca de</h2>
         <p>Versión ${APP_VERSION} · ${instalada ? 'instalada' : 'en el navegador'}</p>
         ${primeraVez ? `<p class="muted">Usándola desde ${new Date(primeraVez).toLocaleDateString('es')}</p>` : ''}
       </section>`;
+    avisoAjustes = '';
+    return { montar: montarAjustes, html };
   },
 };
 
-const TITULOS = { entrenar: 'Entrenar', sesion: 'Entreno', ejercicios: 'Ejercicios', progreso: 'Progreso', ajustes: 'Ajustes' };
-
-const SUBTITULOS = { nuevo: 'Nuevo ejercicio', editar: 'Editar ejercicio' };
+const TITULOS = { entrenar: 'Entrenar', ejercicios: 'Ejercicios', progreso: 'Progreso', ajustes: 'Ajustes' };
 
 let limpiar = () => {};
 let turno = 0;
+let avisoAjustes = '';
 
 async function mostrar(hash, { mantenerScroll = false } = {}) {
   let [ruta, ...args] = (hash || '').split('/');
   if (!vistas[ruta]) ruta = 'entrenar';
   const miTurno = ++turno;
-  titulo.textContent = SUBTITULOS[args[0]] || TITULOS[ruta];
-  const tabRuta = ruta === 'sesion' ? 'entrenar' : ruta;
-  document.querySelectorAll('.tab').forEach((t) => t.classList.toggle('activo', t.dataset.ruta === tabRuta));
-  let html;
+  let res;
   try {
-    html = await vistas[ruta](...args);
+    res = await vistas[ruta](...args);
   } catch (err) {
-    html = `<section class="card"><h2>Algo falló</h2><p>${esc(err.message)}</p></section>`;
+    console.error(err);
+    res = { html: `<section class="card"><h2>Algo falló</h2><p>${esc(err.message)}</p></section>` };
   }
   if (miTurno !== turno) return; // llegó otra navegación mientras cargaba
-  limpiar();
+  try { limpiar(); } catch { /* nada */ }
   limpiar = () => {};
+  titulo.textContent = res.titulo || TITULOS[ruta];
+  const tab = res.tab || ruta;
+  document.querySelectorAll('.tab').forEach((t) => t.classList.toggle('activo', t.dataset.ruta === tab));
   // Reemplazar el contenedor quita los listeners de la pantalla anterior
   const nueva = vista.cloneNode(false);
   vista.replaceWith(nueva);
   vista = nueva;
   const y = window.scrollY;
-  vista.innerHTML = html;
+  vista.innerHTML = res.html;
   window.scrollTo(0, mantenerScroll ? y : 0);
-  if (ruta === 'entrenar') limpiar = Sesion.montarInicio(vista);
-  if (ruta === 'sesion') limpiar = Sesion.montarSesion(vista, args[0], () => mostrar(hash, { mantenerScroll: true }));
-  enlazar();
+  if (res.montar) limpiar = res.montar(vista, () => mostrar(hash, { mantenerScroll: true })) || (() => {});
 }
 
-function enlazar() {
-  const formEj = vista.querySelector('[data-form=ejercicio]');
-  if (formEj) {
-    formEj.addEventListener('submit', async (ev) => {
-      ev.preventDefault();
-      const err = formEj.querySelector('[data-error]');
-      try {
-        const nuevoEj = await Ejercicios.guardarDesdeFormulario(formEj);
-        const activa = await Sesion.sesionActivaId();
-        if (location.hash.endsWith('/volver') && activa) {
-          await Sesion.agregarEjercicioASesion(activa, nuevoEj);
-          location.hash = `sesion/${activa}`;
-        } else {
-          location.hash = 'ejercicios';
-        }
-      } catch (e) {
-        err.textContent = e.message;
-        err.hidden = false;
-      }
-    });
-    formEj.querySelector('[data-accion=borrar]')?.addEventListener('click', async (ev) => {
-      const b = ev.currentTarget;
-      if (b.dataset.confirmar !== 'si') {
-        b.dataset.confirmar = 'si';
-        b.textContent = 'Toca otra vez para confirmar';
-        return;
-      }
-      await Ejercicios.borrarEjercicio(formEj.dataset.id);
-      location.hash = 'ejercicios';
-    });
-  }
-  vista.querySelector('[data-accion=basicos]')?.addEventListener('click', async () => {
-    await Ejercicios.agregarBasicos();
-    mostrar('ejercicios');
-  });
+// ---------- Comportamiento de cada pantalla ----------
 
+function mostrarError(v, msg) {
+  const err = v.querySelector('[data-error]');
+  if (err) { err.textContent = msg; err.hidden = false; }
+}
+
+function confirmar(b, texto = 'Toca otra vez para confirmar') {
+  if (b.dataset.confirmar === 'si') return true;
+  b.dataset.confirmar = 'si';
+  const orig = b.textContent;
+  b.textContent = texto;
+  setTimeout(() => { if (b.isConnected) { b.dataset.confirmar = ''; b.textContent = orig; } }, 4000);
+  return false;
+}
+
+function montarEntrenar(v, recargar) {
+  v.addEventListener('click', async (ev) => {
+    const b = ev.target.closest('[data-accion]');
+    if (!b) return;
+    desbloquearAudio();
+    try {
+      if (b.dataset.accion === 'iniciar') {
+        location.hash = `sesion/${await Sesion.iniciarSesion()}`;
+      } else if (b.dataset.accion === 'empezar-rutina') {
+        location.hash = `sesion/${await Rutinas.empezarRutina(b.dataset.id)}`;
+      } else if (b.dataset.accion === 'borrar-rutina') {
+        if (!confirmar(b, '¿Seguro?')) return;
+        await Rutinas.borrarRutina(b.dataset.id);
+        recargar();
+      }
+    } catch (e) {
+      mostrarError(v, e.message);
+    }
+  });
+}
+
+function montarListaEjercicios(v, recargar) {
+  v.querySelector('[data-accion=basicos]')?.addEventListener('click', async () => {
+    await Ejercicios.agregarBasicos();
+    recargar();
+  });
+}
+
+function montarFormEjercicio(v) {
+  const formEj = v.querySelector('[data-form=ejercicio]');
+  if (!formEj) return;
+  formEj.addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    try {
+      const nuevoEj = await Ejercicios.guardarDesdeFormulario(formEj);
+      const activa = await Sesion.sesionActivaId();
+      if (location.hash.endsWith('/volver') && activa) {
+        await Sesion.agregarEjercicioASesion(activa, nuevoEj);
+        location.hash = `sesion/${activa}`;
+      } else {
+        history.length > 1 ? history.back() : (location.hash = 'ejercicios');
+      }
+    } catch (e) {
+      mostrarError(formEj, e.message);
+    }
+  });
+  formEj.querySelector('[data-accion=borrar]')?.addEventListener('click', async (ev) => {
+    if (!confirmar(ev.currentTarget)) return;
+    await Ejercicios.borrarEjercicio(formEj.dataset.id);
+    location.hash = 'ejercicios';
+  });
+}
+
+async function copiarResumen(v) {
+  const texto = await Progreso.resumenTexto();
+  let ok = false;
+  try { await navigator.clipboard.writeText(texto); ok = true; } catch { /* sin permiso */ }
+  if (!ok && navigator.share) {
+    try { await navigator.share({ text: texto }); ok = true; } catch { /* cancelado */ }
+  }
+  return ok;
+}
+
+function montarProgreso(v) {
+  v.querySelector('[data-accion=copiar-resumen]')?.addEventListener('click', async () => {
+    const ok = await copiarResumen(v);
+    const p = v.querySelector('[data-copiado]');
+    p.textContent = ok ? 'Copiado. Pégalo en el chat para que revisemos tu progreso.' : 'No se pudo copiar en este navegador.';
+    p.hidden = false;
+  });
+}
+
+function montarAjustes(v, recargar) {
+  const estado = (msg) => {
+    const p = v.querySelector('[data-estado]');
+    p.textContent = msg;
+    p.hidden = false;
+  };
+  v.addEventListener('click', async (ev) => {
+    const b = ev.target.closest('[data-accion]');
+    if (!b) return;
+    try {
+      if (b.dataset.accion === 'respaldar') {
+        const r = await Exportar.respaldar();
+        if (r !== 'cancelado') {
+          avisoAjustes = r === 'compartido' ? 'Respaldo enviado. Si elegiste Drive, ya está guardado allí.' : 'Respaldo descargado en tu carpeta de Descargas. Súbelo a Drive para tenerlo seguro.';
+          recargar();
+        }
+      } else if (b.dataset.accion === 'csv') {
+        await Exportar.exportarCSV();
+      } else if (b.dataset.accion === 'copiar-resumen') {
+        estado((await copiarResumen(v)) ? 'Resumen copiado. Pégalo en el chat.' : 'No se pudo copiar en este navegador.');
+      }
+    } catch (e) {
+      estado(`Error: ${e.message}`);
+    }
+  });
+  v.querySelector('input[data-accion=restaurar]').addEventListener('change', async (ev) => {
+    const f = ev.target.files?.[0];
+    if (!f) return;
+    try {
+      avisoAjustes = await Exportar.restaurar(f);
+      recargar();
+    } catch (e) {
+      estado(e.message);
+    }
+  });
   document.getElementById('btn-persistir')?.addEventListener('click', async () => {
     await pedirPersistencia();
-    mostrar('ajustes');
+    recargar();
   });
 }
 

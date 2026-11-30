@@ -181,3 +181,69 @@ a.item:active { background: var(--surface-2); }
 }
 .descanso .num { font-size: 1.4rem; margin-right: auto; }
 .descanso .mini { background: rgba(0,0,0,.15); color: var(--accent-ink); }
+
+/* ---------- v1: rutinas, guiadas, progreso, ajustes ---------- */
+.btn-xl { min-height: 60px; font-size: 1.1rem; }
+.centrado { text-align: center; }
+.acento { background: var(--accent) !important; color: var(--accent-ink) !important; }
+.enlace { display: inline-flex; align-items: center; text-decoration: none; color: var(--accent); background: transparent; }
+.acciones { display: flex; gap: 6px; flex-shrink: 0; }
+.card.compacta { padding: 12px 14px; margin-bottom: 8px; }
+.card.compacta h2 { font-size: 1rem; margin: 0 0 2px; }
+.card.compacta p { font-size: .9rem; }
+.seccion-fila { margin-top: 24px; }
+.seccion-fila .seccion { margin: 0; }
+
+.atajos { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; }
+.atajo { display: flex !important; flex-direction: column; align-items: center; gap: 4px; text-align: center; font-weight: 600; margin: 0; }
+.atajo .ico { font-size: 1.8rem; }
+.atajo .muted { font-weight: 400; font-size: .8rem; }
+
+.dos { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.form details summary { cursor: pointer; font-weight: 600; }
+.formato { white-space: pre-wrap; font-size: .85rem; background: var(--surface-2); padding: 10px; border-radius: 10px; overflow-x: auto; }
+label.archivo { display: flex; align-items: center; justify-content: center; }
+
+/* Guiadas */
+.reloj {
+  text-align: center; padding: 24px 16px; margin-bottom: 12px;
+  border-radius: 20px; background: var(--surface); transition: background .3s;
+}
+.reloj .fase { font-size: 1.3rem; font-weight: 700; min-height: 1.6em; }
+.reloj .grande { font-size: 5.5rem; font-weight: 800; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.reloj.activo { background: #14532d; }
+.reloj.meta { background: #166534; }
+.reloj.descanso { background: #1e3a5f; }
+.reps-hechas { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin-bottom: 12px; min-height: 8px; }
+.barra-prog { height: 6px; background: rgba(255,255,255,.12); border-radius: 3px; margin-top: 14px; overflow: hidden; }
+.barra-prog div { height: 100%; width: 0; background: var(--accent); transition: width .1s linear; }
+.ajustes-guiada { margin-top: 16px; display: flex; flex-direction: column; gap: 10px; }
+.ajustes-guiada h3 { margin: 8px 0 0; font-size: .95rem; color: var(--muted); }
+.ajuste { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.ajuste-ctrl { display: flex; align-items: center; gap: 6px; }
+.ajuste-ctrl input {
+  width: 64px; min-height: 40px; text-align: center; font: inherit; font-size: 1.05rem;
+  background: var(--surface-2); color: var(--text); border: 0; border-radius: 10px;
+}
+.ajuste-ctrl .suf { width: 32px; font-size: .85rem; }
+.modos { border: 0; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 6px; }
+.modos .opcion { display: flex; gap: 10px; align-items: center; background: var(--surface-2); padding: 10px 12px; border-radius: 10px; }
+.modos input { accent-color: var(--accent); width: 18px; height: 18px; }
+.mini-graf { width: 100%; height: 70px; margin-bottom: 8px; }
+
+/* Progreso */
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(90px, 1fr)); gap: 10px; margin-bottom: 12px; }
+.stat { display: flex; flex-direction: column; align-items: center; text-align: center; margin: 0; padding: 12px 8px; }
+.stat .muted { font-size: .78rem; }
+.pill.nivel-subir { background: var(--accent); color: var(--accent-ink); font-weight: 700; }
+.pill.nivel-casi { background: #f59e0b; color: #2a1a00; font-weight: 700; }
+.pill.nivel-mantener { background: #60a5fa; color: #06203f; }
+.sugerencia h2 { margin-top: 10px; }
+.sugerencia.nivel-subir { border: 1px solid var(--accent); }
+.grafico { width: 100%; height: auto; display: block; margin-top: 6px; }
+.g-linea { stroke: rgba(255,255,255,.08); stroke-width: 1; }
+.g-txt { fill: var(--muted); font-size: 10px; }
+.g-serie { fill: none; stroke: var(--accent); stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; }
+.g-area { fill: rgba(74, 222, 128, .12); }
+.g-punto { fill: var(--accent); }
+.g-rec { fill: #fbbf24; stroke: var(--bg); stroke-width: 1.5; }

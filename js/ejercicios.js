@@ -60,6 +60,19 @@ export async function vistaFormulario(id) {
           <label class="opcion"><input type="radio" name="tipo" value="${k}" ${v.tipo === k ? 'checked' : ''}> ${t}</label>`).join('')}
       </fieldset>
 
+      <div class="dos">
+        <label>Objetivo reps (mín.)
+          <input type="number" inputmode="numeric" name="repsMin" min="1" max="200" value="${v.repsMin ?? ''}" placeholder="8">
+        </label>
+        <label>Objetivo reps (máx.)
+          <input type="number" inputmode="numeric" name="repsMax" min="1" max="200" value="${v.repsMax ?? ''}" placeholder="12">
+        </label>
+      </div>
+      <label>Objetivo en segundos (si es por tiempo)
+        <input type="number" inputmode="numeric" name="objetivoSeg" min="1" max="3600" value="${v.objetivoSeg ?? ''}" placeholder="30">
+      </label>
+      <p class="muted" style="margin:-8px 0 0">Los objetivos sirven para las sugerencias de progresión. Si no los pones, uso 8-12 reps.</p>
+
       <label class="opcion">
         <input type="checkbox" name="usaPeso" ${v.usaPeso ? 'checked' : ''}> Registrar peso (kg)
       </label>
@@ -75,6 +88,11 @@ export async function vistaFormulario(id) {
     </form>`;
 }
 
+const entero = (v) => {
+  const n = parseInt(v, 10);
+  return Number.isFinite(n) && n > 0 ? n : null;
+};
+
 export async function guardarDesdeFormulario(form) {
   const datos = new FormData(form);
   const nombre = String(datos.get('nombre') || '').trim();
@@ -84,6 +102,8 @@ export async function guardarDesdeFormulario(form) {
   const existentes = await listarEjercicios();
   const repetido = existentes.find((x) => x.id !== id && x.nombre.toLowerCase() === nombre.toLowerCase());
   if (repetido) throw new Error('Ya tienes un ejercicio con ese nombre.');
+  const rMin = entero(datos.get('repsMin')), rMax = entero(datos.get('repsMax'));
+  if (rMin && rMax && rMin > rMax) throw new Error('El mínimo de reps no puede ser mayor que el máximo.');
 
   const previo = id ? await obtener('ejercicios', id) : null;
   const idFinal = id || nuevoId();
@@ -94,6 +114,9 @@ export async function guardarDesdeFormulario(form) {
     tipo: datos.get('tipo') === 'tiempo' ? 'tiempo' : 'reps',
     usaPeso: datos.get('usaPeso') === 'on',
     notas: String(datos.get('notas') || '').trim(),
+    repsMin: entero(datos.get('repsMin')),
+    repsMax: entero(datos.get('repsMax')) ?? entero(datos.get('repsMin')),
+    objetivoSeg: entero(datos.get('objetivoSeg')),
     creado: previo?.creado || new Date().toISOString(),
     editado: new Date().toISOString(),
   });
