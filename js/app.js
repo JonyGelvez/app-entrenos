@@ -8,7 +8,7 @@ import * as Progreso from './progreso.js';
 import * as Exportar from './exportar.js';
 import { desbloquearAudio } from './sonido.js';
 
-export const APP_VERSION = '1.0.0';
+export const APP_VERSION = '1.0.1';
 
 let vista = document.getElementById('vista');
 const titulo = document.getElementById('titulo');
@@ -91,6 +91,8 @@ const vistas = {
       <section class="card">
         <h2>Acerca de</h2>
         <p>Versión ${APP_VERSION} · ${instalada ? 'instalada' : 'en el navegador'}</p>
+        <button class="btn btn-bloque" data-accion="forzar-actualizacion" style="margin-top:12px">🔄 Buscar actualización</button>
+        <p class="muted" style="margin-top:6px">Descarga la última versión de la app. Tus datos no se tocan.</p>
         ${primeraVez ? `<p class="muted">Usándola desde ${new Date(primeraVez).toLocaleDateString('es')}</p>` : ''}
       </section>`;
     avisoAjustes = '';
@@ -235,6 +237,9 @@ function montarAjustes(v, recargar) {
           avisoAjustes = r === 'compartido' ? 'Respaldo enviado. Si elegiste Drive, ya está guardado allí.' : 'Respaldo descargado en tu carpeta de Descargas. Súbelo a Drive para tenerlo seguro.';
           recargar();
         }
+      } else if (b.dataset.accion === 'forzar-actualizacion') {
+        b.textContent = 'Actualizando...';
+        await forzarActualizacion();
       } else if (b.dataset.accion === 'csv') {
         await Exportar.exportarCSV();
       } else if (b.dataset.accion === 'copiar-resumen') {
@@ -276,6 +281,16 @@ window.addEventListener('online', actualizarRed);
 window.addEventListener('offline', actualizarRed);
 
 // ---------- Actualizaciones ----------
+
+// Borra solo los archivos de la app guardados (no la base de datos) y recarga desde internet.
+async function forzarActualizacion() {
+  if (!navigator.onLine) throw new Error('Necesitas internet para actualizar.');
+  const regs = (await navigator.serviceWorker?.getRegistrations?.()) || [];
+  await Promise.all(regs.map((r) => r.unregister()));
+  const claves = await caches.keys();
+  await Promise.all(claves.map((k) => caches.delete(k)));
+  location.reload();
+}
 
 function registrarSW() {
   if (!('serviceWorker' in navigator)) return;

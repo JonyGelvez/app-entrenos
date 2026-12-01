@@ -1,6 +1,6 @@
 // Service worker: guarda la app en el celular para que funcione sin internet.
 // Para publicar una versión nueva, sube VERSION (y APP_VERSION en js/app.js).
-const VERSION = '1.0.0';
+const VERSION = '1.0.1';
 const CACHE = `mis-entrenos-${VERSION}`;
 
 const ARCHIVOS = [
@@ -25,7 +25,9 @@ const ARCHIVOS = [
 ];
 
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ARCHIVOS)));
+  // cache: 'reload' evita que el navegador use copias viejas de su caché HTTP
+  // (GitHub Pages las guarda 10 minutos) al instalar una versión nueva.
+  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ARCHIVOS.map((u) => new Request(u, { cache: 'reload' })))));
 });
 
 self.addEventListener('activate', (e) => {
