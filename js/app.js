@@ -1,5 +1,5 @@
 import { abrirDB, contar, pedirPersistencia, getAjuste, setAjuste, ALMACENES } from './db.js';
-import { esc } from './util.js';
+import { esc, copiarTexto } from './util.js';
 import * as Ejercicios from './ejercicios.js';
 import * as Sesion from './sesion.js';
 import * as Rutinas from './rutinas.js';
@@ -8,7 +8,7 @@ import * as Progreso from './progreso.js';
 import * as Exportar from './exportar.js';
 import { desbloquearAudio } from './sonido.js';
 
-export const APP_VERSION = '1.0.1';
+export const APP_VERSION = '1.1.0';
 
 let vista = document.getElementById('vista');
 const titulo = document.getElementById('titulo');
@@ -202,15 +202,22 @@ function montarFormEjercicio(v) {
   });
 }
 
-async function copiarResumen(v) {
-  const texto = await Progreso.resumenTexto();
-  let ok = false;
-  try { await navigator.clipboard.writeText(texto); ok = true; } catch { /* sin permiso */ }
-  if (!ok && navigator.share) {
-    try { await navigator.share({ text: texto }); ok = true; } catch { /* cancelado */ }
-  }
-  return ok;
+async function copiarResumen() {
+  return !!(await copiarTexto(await Progreso.resumenTexto()));
 }
+
+// Botones "Copiar este entreno" en cualquier pantalla (también dentro de tarjetas enlace)
+document.addEventListener('click', async (ev) => {
+  const b = ev.target.closest('[data-copiar-entreno]');
+  if (!b) return;
+  ev.preventDefault();
+  ev.stopPropagation();
+  const r = await copiarTexto(await Sesion.entrenoTexto(b.dataset.copiarEntreno));
+  const orig = b.dataset.textoOriginal || b.textContent;
+  b.dataset.textoOriginal = orig;
+  b.textContent = r === 'copiado' ? (b.classList.contains('mini') ? '✓' : '✓ Copiado, pégalo en el chat') : r ? '✓' : 'No se pudo copiar';
+  setTimeout(() => { if (b.isConnected) b.textContent = orig; }, 2500);
+}, true);
 
 function montarProgreso(v) {
   v.querySelector('[data-accion=copiar-resumen]')?.addEventListener('click', async () => {

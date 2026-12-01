@@ -247,3 +247,7 @@ label.archivo { display: flex; align-items: center; justify-content: center; }
 .g-area { fill: rgba(74, 222, 128, .12); }
 .g-punto { fill: var(--accent); }
 .g-rec { fill: #fbbf24; stroke: var(--bg); stroke-width: 1.5; }
+
+/* v1.1 */
+.terminado { border: 1px solid var(--accent); }
+a.item .fila p { flex: 1; min-width: 0; }

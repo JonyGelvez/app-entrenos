@@ -214,7 +214,8 @@ export async function vistaProgreso() {
     ${historial.map((s) => `
       <a class="card item compacta" href="#sesion/${s.id}">
         <div class="fila"><span>${esc(fechaLarga(s.inicio))}</span><span class="pill">${mmss((new Date(s.fin) - new Date(s.inicio)) / 1000)}</span></div>
-        <p>${esc(s.ejercicios.map((e) => nombres.get(e) || '?').join(', ') || 'Sin ejercicios')}</p>
+        <div class="fila"><p>${esc(s.ejercicios.map((e) => nombres.get(e) || '?').join(', ') || 'Sin ejercicios')}</p>
+          <button class="mini" data-copiar-entreno="${s.id}" aria-label="Copiar este entreno">📋</button></div>
       </a>`).join('') || '<p class="muted">Sin entrenos todavía.</p>'}`;
 }
 

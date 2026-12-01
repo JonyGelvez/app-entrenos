@@ -109,6 +109,41 @@ async function borrarSesion(id) {
   if ((await getAjuste('sesionActiva')) === id) await setAjuste('sesionActiva', null);
 }
 
+// ---------- Texto de un entreno (para pegar en el chat) ----------
+
+export async function entrenoTexto(id) {
+  const ses = await obtener('sesiones', id);
+  if (!ses) return '';
+  const ejercicios = new Map((await todos('ejercicios')).map((e) => [e.id, e]));
+  const series = (await seriesDeSesion(id)).filter((s) => s.hecho || s.reps || s.segundos);
+  const fin = ses.fin ? new Date(ses.fin) : new Date();
+  const min = Math.round((fin - new Date(ses.inicio)) / 60000);
+  const fecha = new Date(ses.inicio).toLocaleString('es', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+  const rutina = ses.rutinaId ? await obtener('rutinas', ses.rutinaId) : null;
+
+  const l = [`ENTRENO · ${fecha} · ${min} min${ses.fin ? '' : ' (en curso)'}`];
+  if (rutina) l.push(`Rutina: ${rutina.nombre}`);
+  if (ses.notas) l.push(`Notas: ${ses.notas}`);
+  ses.ejercicios.forEach((ejId, i) => {
+    const ej = ejercicios.get(ejId) || { nombre: 'Ejercicio borrado', tipo: 'reps' };
+    const suyas = series.filter((s) => s.ejercicioId === ejId);
+    if (!suyas.length) return;
+    const tiempo = ej.tipo === 'tiempo';
+    const obj = tiempo ? (ej.objetivoSeg ? `, objetivo ${ej.objetivoSeg} s` : '') : (ej.repsMax ? `, objetivo ${ej.repsMin}-${ej.repsMax}` : '');
+    l.push('');
+    l.push(`${i + 1}. ${ej.nombre} (${tiempo ? 'tiempo' : 'reps'}${obj})`);
+    suyas.forEach((s, k) => {
+      const valor = tiempo ? `${s.segundos ?? 0} s` : `${s.reps ?? 0} reps`;
+      const extra = [s.pesoKg ? `${s.pesoKg} kg` : '', s.fallo ? 'al fallo' : '', s.hecho ? '' : 'sin marcar', s.nota || ''].filter(Boolean);
+      l.push(`   S${k + 1}: ${valor}${extra.length ? ` · ${extra.join(' · ')}` : ''}`);
+    });
+    const nota = ses.notasEj?.[ejId];
+    if (nota) l.push(`   Notas: ${nota}`);
+  });
+  if (l.length === 1 || !series.length) l.push('(sin series registradas)');
+  return l.join('\n');
+}
+
 // ---------- Pantalla "Entrenar" ----------
 
 export async function vistaInicio() {
@@ -126,7 +161,8 @@ export async function vistaInicio() {
     return `
       <a class="card item" href="#sesion/${s.id}">
         <div class="fila"><h2>${esc(fechaLarga(s.inicio))}</h2><span class="pill">${min} min</span></div>
-        <p>${series.length} series · ${esc(nombres.join(', ') || 'Sin ejercicios')}</p>
+        <div class="fila"><p>${series.length} series · ${esc(nombres.join(', ') || 'Sin ejercicios')}</p>
+          <button class="mini" data-copiar-entreno="${s.id}" aria-label="Copiar este entreno">📋</button></div>
       </a>`;
   }));
 
@@ -177,8 +213,12 @@ export function montarInicio(vista) {
 
 // ---------- Pantalla de una sesión ----------
 
+let recienTerminada = null;
+
 export async function vistaSesion(id) {
   const ses = await obtener('sesiones', id);
+  const banner = recienTerminada === id;
+  recienTerminada = null;
   if (!ses) return '<section class="card"><h2>No encontrado</h2><p>Ese entreno ya no existe.</p></section>';
   const ejercicios = new Map((await todos('ejercicios')).map((e) => [e.id, e]));
   const series = await seriesDeSesion(id);
@@ -226,6 +266,11 @@ export async function vistaSesion(id) {
     </button>`).join('');
 
   return `
+    ${banner ? `<section class="card terminado">
+      <h2>✅ Entreno terminado</h2>
+      <p>Cópialo y pégalo en el chat de rutinas para planear el siguiente.</p>
+      <button class="btn btn-primario btn-bloque" data-copiar-entreno="${id}" style="margin-top:12px">📋 Copiar este entreno</button>
+    </section>` : ''}
     <section class="card" data-sesion="${id}">
       <label class="campo">Fecha y hora
         <input type="datetime-local" data-campo-sesion="inicio" value="${aLocal(ses.inicio)}">
@@ -261,6 +306,7 @@ export async function vistaSesion(id) {
     ${activa
       ? '<button class="btn btn-primario btn-bloque" data-accion="terminar">Terminar entreno</button>'
       : '<a class="btn btn-primario btn-bloque" href="#entrenar">Listo</a>'}
+    <button class="btn btn-bloque" data-copiar-entreno="${id}" style="margin-top:8px">📋 Copiar este entreno</button>
     <button class="btn btn-peligro btn-bloque" data-accion="borrar-sesion" style="margin-top:8px">${activa ? 'Descartar entreno' : 'Borrar entreno'}</button>`;
 }
 
@@ -402,7 +448,8 @@ export function montarSesion(vista, id, recargar) {
       if (crono.serieId) { crono.serieId = null; }
       pararDescanso();
       await terminarSesion(id);
-      location.hash = 'entrenar';
+      recienTerminada = id;
+      recargar();
       return;
     }
 
