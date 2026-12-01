@@ -19,13 +19,13 @@ Es una PWA (app web instalable): HTML, CSS y JavaScript sin dependencias. Los da
 ```
 RUTINA: Full body A
 DESCANSO: 90s
-- Sentadillas | reps | 3x10-15 | 7kg
+- Sentadillas | reps | 3x10-15 | 7kg | descanso 120s
 - Flexiones | reps | 3x8-12
-- Plancha | tiempo | 3x30s
+- Plancha | tiempo | 3x30s | descanso 45s
 NOTA: Bajar en 3 segundos en sentadillas
 ```
 
-Cada ejercicio: `nombre | reps o tiempo | series x reps (rango 8-12 o segundos 30s) | peso opcional`.
+Cada ejercicio: `nombre | reps o tiempo | series x reps (rango 8-12 o segundos 30s) | peso opcional | descanso opcional`. `DESCANSO:` arriba es el general; el de cada ejercicio manda sobre él.
 
 ## Probar en el computador
 

@@ -1,10 +1,10 @@
 // Paso 3: registrar entrenos (sesiones con ejercicios y series).
 import { obtener, guardar, borrar, todos, porIndice, nuevoId, getAjuste, setAjuste } from './db.js';
-import { esc } from './util.js';
+import { esc, pantallaEncendida, avisoEntrenoEnCurso, quitarAvisoEntreno } from './util.js';
 import { listarEjercicios } from './ejercicios.js';
 import { avisoFin, avisoCorto, desbloquearAudio } from './sonido.js';
 
-const DESCANSOS = [30, 45, 60, 90, 120, 180];
+const DESCANSOS = [15, 30, 45, 60, 75, 90, 120, 150, 180, 240, 300];
 
 // ---------- Utilidades ----------
 
@@ -231,17 +231,30 @@ export async function vistaSesion(id) {
     const tiempo = ej.tipo === 'tiempo';
     const conPeso = ej.usaPeso || suyas.some((s) => s.pesoKg);
 
-    const filas = suyas.map((s, i) => `
-      <div class="serie ${s.hecho ? 'hecho' : ''}" data-serie="${s.id}">
-        <span class="n">${i + 1}</span>
-        ${conPeso ? `<input inputmode="decimal" data-campo="pesoKg" value="${s.pesoKg ?? ''}" placeholder="kg" aria-label="Peso en kg">` : '<span></span>'}
-        <div class="valor">
-          <input inputmode="numeric" data-campo="${tiempo ? 'segundos' : 'reps'}" value="${(tiempo ? s.segundos : s.reps) ?? ''}" placeholder="${esc(s.objetivo || (tiempo ? 'seg' : 'reps'))}" aria-label="${tiempo ? 'Segundos' : 'Repeticiones'}">
-          ${tiempo ? `<button class="mini" data-accion="crono" aria-label="Cronómetro">⏱</button>` : ''}
+    const filas = suyas.map((s, i) => {
+      const ant = prev?.lista[i];
+      const antTxt = ant ? `Anterior: ${tiempo ? `${ant.segundos ?? 0} s` : (ant.reps ?? 0)}${ant.pesoKg ? ` × ${ant.pesoKg} kg` : ''}${ant.fallo ? ' · fallo' : ''}` : '';
+      return `
+      <div class="serie-bloque ${s.fallo ? 'fallo' : ''}" data-serie="${s.id}">
+        <div class="serie ${s.hecho ? 'hecho' : ''}">
+          <span class="n">${i + 1}</span>
+          ${conPeso ? `<input inputmode="decimal" data-campo="pesoKg" value="${s.pesoKg ?? ''}" placeholder="${ant?.pesoKg ?? 'kg'}" aria-label="Peso en kg">` : '<span></span>'}
+          <div class="valor">
+            <input inputmode="numeric" data-campo="${tiempo ? 'segundos' : 'reps'}" value="${(tiempo ? s.segundos : s.reps) ?? ''}" placeholder="${esc(s.objetivo || (tiempo ? 'seg' : 'reps'))}" aria-label="${tiempo ? 'Segundos' : 'Repeticiones'}">
+            ${tiempo ? `<button class="mini" data-accion="crono" aria-label="Cronómetro">⏱</button>` : ''}
+          </div>
+          <button class="check" data-accion="check" aria-label="Marcar serie hecha">✓</button>
         </div>
-        <button class="check" data-accion="check" aria-label="Marcar serie hecha">✓</button>
-      </div>`).join('');
+        <div class="serie-sub">
+          <span class="ant">${esc(antTxt)}</span>
+          <button class="chip ${s.fallo ? 'on' : ''}" data-accion="fallo" aria-pressed="${!!s.fallo}">🔥 Fallo</button>
+          <button class="chip ${s.nota ? 'on' : ''}" data-accion="nota-serie" aria-label="Nota de la serie">📝</button>
+        </div>
+        <input class="nota-serie" data-texto-serie="nota" value="${esc(s.nota || '')}" placeholder="Nota de esta serie (técnica, molestia...)" ${s.nota ? '' : 'hidden'}>
+      </div>`;
+    }).join('');
 
+    const descEj = ej.descansoSeg || null;
     return `
       <section class="card ej" data-ej="${ejId}">
         <div class="fila">
@@ -250,12 +263,20 @@ export async function vistaSesion(id) {
         </div>
         ${ej.repsMax ? `<p class="anterior">Objetivo: ${ej.repsMin}${ej.repsMax !== ej.repsMin ? `-${ej.repsMax}` : ''} reps</p>` : ''}
         ${tiempo && ej.objetivoSeg ? `<p class="anterior">Objetivo: ${ej.objetivoSeg} s</p>` : ''}
-        ${prev ? `<p class="anterior">Anterior: ${esc(resumenSeries(prev.lista, ej))}</p>` : ''}
+        <div class="fila ej-opciones">
+          <label class="desc-ej">⏸ Descanso
+            <select data-descanso-ej="${ejId}">
+              <option value="">Igual que el entreno</option>
+              ${DESCANSOS.map((d) => `<option value="${d}" ${d === descEj ? 'selected' : ''}>${mmss(d)}</option>`).join('')}
+            </select>
+          </label>
+        </div>
         <div class="serie cabecera">
           <span>Serie</span><span>${conPeso ? 'Kg' : ''}</span><span>${tiempo ? 'Segundos' : 'Reps'}</span><span></span>
         </div>
         ${filas}
         <button class="btn btn-bloque" data-accion="agregar-serie">+ Serie</button>
+        <input class="nota-ej" data-nota-ej="${ejId}" value="${esc(ses.notasEj?.[ejId] || '')}" placeholder="📝 Notas de ${esc(ej.nombre)} en este entreno">
       </section>`;
   }));
 
@@ -315,14 +336,32 @@ const crono = { serieId: null, inicio: 0 };
 
 export function montarSesion(vista, id, recargar) {
   let intervalo = null;
-  let wakeLock = null;
 
   const ses = () => obtener('sesiones', id);
 
-  const tic = async () => {
-    const s = await ses();
+  const cabecera = document.getElementById('cabecera-extra');
+  let inicioSes = null;
+  let activaSes = false;
+
+  const pintarDuracion = () => {
+    if (!inicioSes) return;
+    const t = mmss(((activaSes ? Date.now() : finSes) - inicioSes) / 1000);
+    if (cabecera) { cabecera.textContent = `⏱ ${t}`; cabecera.hidden = false; }
     const dur = vista.querySelector('[data-duracion]');
-    if (s && !s.fin && dur) dur.textContent = mmss((Date.now() - new Date(s.inicio)) / 1000);
+    if (dur) dur.textContent = t;
+  };
+  let finSes = 0;
+  ses().then((s) => {
+    if (!s) return;
+    inicioSes = new Date(s.inicio).getTime();
+    activaSes = !s.fin;
+    finSes = s.fin ? new Date(s.fin).getTime() : 0;
+    pintarDuracion();
+    if (activaSes) avisoEntrenoEnCurso(id, s.inicio);
+  });
+
+  const tic = () => {
+    pintarDuracion();
     if (crono.serieId) {
       const inp = vista.querySelector(`[data-serie="${crono.serieId}"] [data-campo=segundos]`);
       if (inp) inp.value = Math.floor((Date.now() - crono.inicio) / 1000);
@@ -330,18 +369,29 @@ export function montarSesion(vista, id, recargar) {
   };
   intervalo = setInterval(tic, 1000);
 
-  // Mantener la pantalla encendida durante el entreno
-  (async () => {
-    try {
-      const s = await ses();
-      if (s && !s.fin && navigator.wakeLock) wakeLock = await navigator.wakeLock.request('screen');
-    } catch { /* no disponible */ }
-  })();
-
   // Cambios en campos de series
   vista.addEventListener('change', async (ev) => {
     const t = ev.target;
     const fila = t.closest('[data-serie]');
+    if (fila && t.dataset.textoSerie) {
+      const s = await obtener('series', fila.dataset.serie);
+      if (!s) return;
+      s.nota = t.value.trim();
+      await guardar('series', s);
+      fila.querySelector('[data-accion=nota-serie]')?.classList.toggle('on', !!s.nota);
+      return;
+    }
+    if (t.dataset.notaEj) {
+      const s = await ses();
+      s.notasEj = { ...(s.notasEj || {}), [t.dataset.notaEj]: t.value.trim() };
+      await guardar('sesiones', s);
+      return;
+    }
+    if (t.dataset.descansoEj) {
+      const ej = await obtener('ejercicios', t.dataset.descansoEj);
+      if (ej) { ej.descansoSeg = t.value ? Number(t.value) : null; await guardar('ejercicios', ej); }
+      return;
+    }
     if (fila && t.dataset.campo) {
       const s = await obtener('series', fila.dataset.serie);
       if (!s) return;
@@ -365,6 +415,13 @@ export function montarSesion(vista, id, recargar) {
       await guardar('sesiones', s);
     }
   });
+
+  const descansar = async (ejercicioId) => {
+    const sesion = await ses();
+    if (sesion.fin) return;
+    const ej = await obtener('ejercicios', ejercicioId);
+    iniciarDescanso(ej?.descansoSeg || sesion.descansoSeg || 90);
+  };
 
   vista.addEventListener('click', async (ev) => {
     const b = ev.target.closest('[data-accion]');
@@ -390,6 +447,23 @@ export function montarSesion(vista, id, recargar) {
       return;
     }
 
+    if (accion === 'fallo') {
+      const s = await obtener('series', fila.dataset.serie);
+      leerFila(fila, s);
+      s.fallo = !s.fallo;
+      await guardar('series', s);
+      b.classList.toggle('on', s.fallo);
+      b.setAttribute('aria-pressed', s.fallo);
+      fila.classList.toggle('fallo', s.fallo);
+      return;
+    }
+
+    if (accion === 'nota-serie') {
+      const inp = fila.querySelector('[data-texto-serie]');
+      if (inp.hidden) { inp.hidden = false; inp.focus(); } else if (!inp.value) inp.hidden = true;
+      return;
+    }
+
     if (accion === 'check') {
       const s = await obtener('series', fila.dataset.serie);
       leerFila(fila, s);
@@ -404,11 +478,10 @@ export function montarSesion(vista, id, recargar) {
       if (crono.serieId === s.id) pararCrono(fila, s);
       s.hecho = !s.hecho;
       await guardar('series', s);
-      fila.classList.toggle('hecho', s.hecho);
+      fila.querySelector('.serie').classList.toggle('hecho', s.hecho);
       if (s.hecho) {
         avisoCorto();
-        const sesion = await ses();
-        if (!sesion.fin) iniciarDescanso(sesion.descansoSeg || 90);
+        await descansar(s.ejercicioId);
       }
       return;
     }
@@ -419,14 +492,14 @@ export function montarSesion(vista, id, recargar) {
         await pararCrono(fila, s);
         s.hecho = true;
         await guardar('series', s);
-        fila.classList.add('hecho');
+        fila.querySelector('.serie').classList.add('hecho');
         avisoCorto();
-        const sesion = await ses();
-        if (!sesion.fin) iniciarDescanso(sesion.descansoSeg || 90);
+        await descansar(s.ejercicioId);
       } else {
         if (crono.serieId) return; // solo un cronómetro a la vez
         crono.serieId = s.id;
         crono.inicio = Date.now();
+        pantallaEncendida('crono-serie', true);
         b.textContent = '■';
         b.classList.add('activo');
         avisoCorto();
@@ -445,8 +518,9 @@ export function montarSesion(vista, id, recargar) {
     }
 
     if (accion === 'terminar') {
-      if (crono.serieId) { crono.serieId = null; }
+      if (crono.serieId) { crono.serieId = null; pantallaEncendida('crono-serie', false); }
       pararDescanso();
+      quitarAvisoEntreno();
       await terminarSesion(id);
       recienTerminada = id;
       recargar();
@@ -456,6 +530,8 @@ export function montarSesion(vista, id, recargar) {
     if (accion === 'borrar-sesion') {
       if (!confirmar(b)) return;
       pararDescanso();
+      if (crono.serieId) { crono.serieId = null; pantallaEncendida('crono-serie', false); }
+      if (activaSes) quitarAvisoEntreno();
       await borrarSesion(id);
       location.hash = 'entrenar';
     }
@@ -469,7 +545,7 @@ export function montarSesion(vista, id, recargar) {
 
   return () => {
     clearInterval(intervalo);
-    try { wakeLock?.release(); } catch { /* nada */ }
+    if (cabecera) cabecera.hidden = true;
   };
 }
 
@@ -482,6 +558,7 @@ async function pararCrono(fila, s) {
   leerFila(fila, s);
   s.segundos = Math.floor((Date.now() - crono.inicio) / 1000);
   crono.serieId = null;
+  pantallaEncendida('crono-serie', false);
   await guardar('series', s);
   const inp = fila.querySelector('[data-campo=segundos]');
   if (inp) inp.value = s.segundos;

@@ -251,3 +251,29 @@ label.archivo { display: flex; align-items: center; justify-content: center; }
 /* v1.1 */
 .terminado { border: 1px solid var(--accent); }
 a.item .fila p { flex: 1; min-width: 0; }
+
+/* v1.2: anterior, fallo, notas, descanso por ejercicio, reloj en cabecera */
+.cab-der { display: flex; gap: 6px; align-items: center; }
+.reloj-cab { background: var(--accent); color: var(--accent-ink); font-weight: 700; font-size: .95rem; font-variant-numeric: tabular-nums; }
+.serie-bloque { border-radius: 10px; margin-bottom: 4px; }
+.serie-bloque.fallo { box-shadow: inset 3px 0 0 #f97316; }
+.serie-sub { display: flex; align-items: center; gap: 6px; padding: 0 0 4px 48px; }
+.serie-sub .ant { flex: 1; font-size: .8rem; color: var(--muted); min-width: 0; }
+.chip {
+  appearance: none; border: 1px solid var(--surface-2); background: transparent; color: var(--muted);
+  font: inherit; font-size: .78rem; border-radius: 999px; padding: 4px 10px; min-height: 30px; cursor: pointer;
+}
+.chip.on { background: #f97316; border-color: #f97316; color: #1f0d00; font-weight: 700; }
+.chip[data-accion=nota-serie].on { background: var(--surface-2); border-color: var(--muted); color: var(--text); }
+.nota-serie, .nota-ej {
+  width: 100%; font: inherit; font-size: .9rem; color: var(--text);
+  background: var(--surface-2); border: 1px solid transparent; border-radius: 10px; padding: 8px 10px; min-height: 40px;
+}
+.nota-serie { margin: 0 0 6px; }
+.nota-ej { margin-top: 8px; }
+.ej-opciones { margin: 2px 0 8px; justify-content: flex-start; }
+.desc-ej { display: flex; align-items: center; gap: 8px; font-size: .85rem; color: var(--muted); }
+.desc-ej select {
+  font: inherit; font-size: .85rem; color: var(--text); background: var(--surface-2);
+  border: 0; border-radius: 8px; padding: 6px 8px; min-height: 34px;
+}

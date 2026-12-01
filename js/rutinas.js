@@ -6,10 +6,10 @@ import { iniciarSesion, sesionActivaId } from './sesion.js';
 
 export const EJEMPLO = `RUTINA: Full body A
 DESCANSO: 90s
-- Sentadillas | reps | 3x10-15 | 7kg
+- Sentadillas | reps | 3x10-15 | 7kg | descanso 120s
 - Flexiones | reps | 3x8-12
 - Remo con botella | reps | 3x10-12 | 7kg
-- Plancha | tiempo | 3x30s
+- Plancha | tiempo | 3x30s | descanso 45s
 NOTA: Bajar en 3 segundos en sentadillas`;
 
 const normal = (s) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').trim();
@@ -31,9 +31,14 @@ export function interpretar(texto) {
     if (/^[-*•\d]/.test(l) && l.includes('|')) {
       const partes = l.replace(/^([-*•]|\d+[.)])\s*/, '').split('|').map((p) => p.trim());
       const nombre = partes[0];
-      let tipo = null, series = 3, repsMin = null, repsMax = null, segundos = null, pesoKg = null;
+      let tipo = null, series = 3, repsMin = null, repsMax = null, segundos = null, pesoKg = null, descansoSeg = null;
       for (const p of partes.slice(1)) {
         const q = normal(p);
+        // descanso 90s, desc 2min, 60s de descanso
+        if ((m = q.match(/^(?:descanso|desc)\s*[:=]?\s*(\d+)\s*(s|seg|segundos|min|m)?$/)) || (m = q.match(/^(\d+)\s*(s|seg|segundos|min|m)?\s*(?:de\s*)?descanso$/))) {
+          descansoSeg = Number(m[1]) * (/^m/.test(m[2] || '') ? 60 : 1);
+          continue;
+        }
         if (q === 'reps' || q === 'repeticiones') { tipo = 'reps'; continue; }
         if (q === 'tiempo' || q === 'segundos') { tipo = 'tiempo'; continue; }
         if ((m = q.match(/^([\d.,]+)\s*kg$/))) { pesoKg = Number(m[1].replace(',', '.')); continue; }
@@ -47,7 +52,7 @@ export function interpretar(texto) {
       }
       if (!nombre) { res.errores.push(`Línea ${n + 1}: falta el nombre del ejercicio.`); continue; }
       tipo = tipo || (segundos ? 'tiempo' : 'reps');
-      res.items.push({ nombre, tipo, series: Math.min(series, 10), repsMin, repsMax, segundos, pesoKg });
+      res.items.push({ nombre, tipo, series: Math.min(series, 10), repsMin, repsMax, segundos, pesoKg, descansoSeg });
       continue;
     }
     if (!res.nombre && !l.includes('|')) { res.nombre = l.replace(/^#+\s*/, ''); continue; }
@@ -76,8 +81,9 @@ export async function importar(texto) {
     if (it.repsMax) { ej.repsMin = it.repsMin; ej.repsMax = it.repsMax; }
     if (it.segundos) ej.objetivoSeg = it.segundos;
     if (it.pesoKg) ej.usaPeso = true;
+    if (it.descansoSeg) ej.descansoSeg = it.descansoSeg;
     await guardar('ejercicios', ej);
-    items.push({ ejercicioId: ej.id, series: it.series, repsMin: it.repsMin, repsMax: it.repsMax, segundos: it.segundos, pesoKg: it.pesoKg });
+    items.push({ ejercicioId: ej.id, series: it.series, repsMin: it.repsMin, repsMax: it.repsMax, segundos: it.segundos, pesoKg: it.pesoKg, descansoSeg: it.descansoSeg });
   }
   const rutina = { id: nuevoId(), nombre: r.nombre, descansoSeg: r.descansoSeg, notas: r.notas.join('\n'), items, texto, creado: ahora };
   await guardar('rutinas', rutina);
@@ -128,7 +134,7 @@ export async function vistaImportar() {
       <details class="card">
         <summary>Formato (para pedírmelo en el chat)</summary>
         <pre class="formato">${esc(EJEMPLO)}</pre>
-        <p class="muted">Cada ejercicio: nombre | reps o tiempo | series x reps (o rango 8-12, o segundos 30s) | peso opcional.</p>
+        <p class="muted">Cada ejercicio: nombre | reps o tiempo | series x reps (o rango 8-12, o segundos 30s) | peso opcional | descanso opcional (p. ej. "descanso 90s"). DESCANSO arriba es el general; el de cada ejercicio manda sobre él.</p>
       </details>
     </form>`;
 }
@@ -146,7 +152,7 @@ export function montarImportar(vista) {
       <div class="card">
         <h2>${esc(r.nombre)}</h2>
         ${r.descansoSeg ? `<p>Descanso: ${r.descansoSeg} s</p>` : ''}
-        ${r.items.map((i) => `<p>• ${esc(i.nombre)}: ${i.series} × ${i.tipo === 'tiempo' ? `${i.segundos ?? '?'} s` : `${i.repsMin ?? '?'}${i.repsMax && i.repsMax !== i.repsMin ? `-${i.repsMax}` : ''} reps`}${i.pesoKg ? ` · ${i.pesoKg} kg` : ''}</p>`).join('')}
+        ${r.items.map((i) => `<p>• ${esc(i.nombre)}: ${i.series} × ${i.tipo === 'tiempo' ? `${i.segundos ?? '?'} s` : `${i.repsMin ?? '?'}${i.repsMax && i.repsMax !== i.repsMin ? `-${i.repsMax}` : ''} reps`}${i.pesoKg ? ` · ${i.pesoKg} kg` : ''}${i.descansoSeg ? ` · descanso ${i.descansoSeg} s` : ''}</p>`).join('')}
         ${r.errores.length ? `<p class="error">${r.errores.map(esc).join('<br>')}</p>` : ''}
       </div>`;
   };

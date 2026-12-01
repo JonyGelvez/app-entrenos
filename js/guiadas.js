@@ -1,6 +1,6 @@
 // Vacío abdominal y Kegel: sesiones guiadas con temporizador y sonido.
 import { guardar, todos, nuevoId, getAjuste, setAjuste } from './db.js';
-import { esc } from './util.js';
+import { esc, pantallaEncendida } from './util.js';
 import { pitido, vibrar, desbloquearAudio } from './sonido.js';
 import { mmss, fechaLarga } from './sesion.js';
 
@@ -62,9 +62,6 @@ function enlazarPasos(raiz) {
   });
 }
 
-async function pedirWakeLock() {
-  try { return navigator.wakeLock ? await navigator.wakeLock.request('screen') : null; } catch { return null; }
-}
 
 function minigrafico(valores, etiqueta) {
   if (valores.length < 2) return '';
@@ -171,7 +168,7 @@ export function montarVacio(vista, recargar) {
       await guardar('guiadas', { id: nuevoId(), tipo: 'vacio', inicio, fin: new Date().toISOString(), reps, config: c });
     }
     SON.fin();
-    try { wake?.release(); } catch { /* nada */ }
+    pantallaEncendida('vacio', false);
     recargar();
   };
 
@@ -201,7 +198,7 @@ export function montarVacio(vista, recargar) {
       form.hidden = true;
       btnFin.hidden = false;
       inicio = new Date().toISOString();
-      wake = await pedirWakeLock();
+      pantallaEncendida('vacio', true);
       timer = setInterval(tic, 200);
       empezarRep();
     } else if (estado === 'rep') {
@@ -218,7 +215,7 @@ export function montarVacio(vista, recargar) {
 
   return () => {
     clearInterval(timer);
-    try { wake?.release(); } catch { /* nada */ }
+    pantallaEncendida('vacio', false);
     // Si sale a mitad, se guarda lo hecho
     if (estado !== 'listo' && estado !== 'fin' && reps.length) {
       guardar('guiadas', { id: nuevoId(), tipo: 'vacio', inicio, fin: new Date().toISOString(), reps, config: c });
@@ -328,7 +325,7 @@ export function montarKegel(vista, recargar) {
   const finalizar = async (completo) => {
     clearInterval(timer);
     timer = null;
-    try { wake?.release(); } catch { /* nada */ }
+    pantallaEncendida('kegel', false);
     if (!guardado && (hechas.largas || hechas.cortas)) {
       guardado = true;
       await guardar('guiadas', { id: nuevoId(), tipo: 'kegel', inicio, fin: new Date().toISOString(), config: c, completadas: { ...hechas }, completo: !!completo });
@@ -347,7 +344,7 @@ export function montarKegel(vista, recargar) {
       form.hidden = true;
       btnFin.hidden = false;
       inicio = new Date().toISOString();
-      wake = await pedirWakeLock();
+      pantallaEncendida('kegel', true);
       // Cuenta atrás de 3 s para prepararse
       fases.unshift({ tipo: 'pausa', nombre: 'Prepárate', seg: 3, clase: '', son: 'tic' });
       total += 3;
@@ -370,7 +367,7 @@ export function montarKegel(vista, recargar) {
 
   return () => {
     clearInterval(timer);
-    try { wake?.release(); } catch { /* nada */ }
+    pantallaEncendida('kegel', false);
     if (!guardado && (hechas.largas || hechas.cortas)) {
       guardado = true;
       guardar('guiadas', { id: nuevoId(), tipo: 'kegel', inicio, fin: new Date().toISOString(), config: c, completadas: { ...hechas }, completo: false });

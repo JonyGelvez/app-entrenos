@@ -1,5 +1,5 @@
 import { abrirDB, contar, pedirPersistencia, getAjuste, setAjuste, ALMACENES } from './db.js';
-import { esc, copiarTexto } from './util.js';
+import { esc, copiarTexto, avisoEntrenoEnCurso } from './util.js';
 import * as Ejercicios from './ejercicios.js';
 import * as Sesion from './sesion.js';
 import * as Rutinas from './rutinas.js';
@@ -8,7 +8,7 @@ import * as Progreso from './progreso.js';
 import * as Exportar from './exportar.js';
 import { desbloquearAudio } from './sonido.js';
 
-export const APP_VERSION = '1.1.0';
+export const APP_VERSION = '1.2.0';
 
 let vista = document.getElementById('vista');
 const titulo = document.getElementById('titulo');
@@ -155,10 +155,11 @@ function montarEntrenar(v, recargar) {
     if (!b) return;
     desbloquearAudio();
     try {
-      if (b.dataset.accion === 'iniciar') {
-        location.hash = `sesion/${await Sesion.iniciarSesion()}`;
-      } else if (b.dataset.accion === 'empezar-rutina') {
-        location.hash = `sesion/${await Rutinas.empezarRutina(b.dataset.id)}`;
+      if (b.dataset.accion === 'iniciar' || b.dataset.accion === 'empezar-rutina') {
+        // Pedir permiso de notificación aquí, porque es un toque del usuario
+        const id = b.dataset.accion === 'iniciar' ? await Sesion.iniciarSesion() : await Rutinas.empezarRutina(b.dataset.id);
+        await avisoEntrenoEnCurso(id, new Date().toISOString(), { pedirPermiso: true });
+        location.hash = `sesion/${id}`;
       } else if (b.dataset.accion === 'borrar-rutina') {
         if (!confirmar(b, '¿Seguro?')) return;
         await Rutinas.borrarRutina(b.dataset.id);

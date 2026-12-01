@@ -1,6 +1,6 @@
 // Service worker: guarda la app en el celular para que funcione sin internet.
 // Para publicar una versión nueva, sube VERSION (y APP_VERSION en js/app.js).
-const VERSION = '1.1.0';
+const VERSION = '1.2.0';
 const CACHE = `mis-entrenos-${VERSION}`;
 
 const ARCHIVOS = [
@@ -57,4 +57,20 @@ self.addEventListener('fetch', (e) => {
       );
     })
   );
+});
+
+// Tocar la notificación de "Entreno en curso" abre la app en el entreno.
+self.addEventListener('notificationclick', (e) => {
+  e.notification.close();
+  const url = new URL(e.notification.data?.url || './', self.registration.scope).href;
+  e.waitUntil((async () => {
+    const ventanas = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    for (const v of ventanas) {
+      if (v.url.startsWith(self.registration.scope)) {
+        await v.focus();
+        return v.navigate(url).catch(() => {});
+      }
+    }
+    return self.clients.openWindow(url);
+  })());
 });

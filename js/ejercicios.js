@@ -71,6 +71,9 @@ export async function vistaFormulario(id) {
       <label>Objetivo en segundos (si es por tiempo)
         <input type="number" inputmode="numeric" name="objetivoSeg" min="1" max="3600" value="${v.objetivoSeg ?? ''}" placeholder="30">
       </label>
+      <label>Descanso después de cada serie (segundos, opcional)
+        <input type="number" inputmode="numeric" name="descansoSeg" min="5" max="600" value="${v.descansoSeg ?? ''}" placeholder="Igual que el entreno">
+      </label>
       <p class="muted" style="margin:-8px 0 0">Los objetivos sirven para las sugerencias de progresión. Si no los pones, uso 8-12 reps.</p>
 
       <label class="opcion">
@@ -117,6 +120,7 @@ export async function guardarDesdeFormulario(form) {
     repsMin: entero(datos.get('repsMin')),
     repsMax: entero(datos.get('repsMax')) ?? entero(datos.get('repsMin')),
     objetivoSeg: entero(datos.get('objetivoSeg')),
+    descansoSeg: entero(datos.get('descansoSeg')),
     creado: previo?.creado || new Date().toISOString(),
     editado: new Date().toISOString(),
   });
