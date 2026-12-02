@@ -1,4 +1,5 @@
 // Vacío abdominal y Kegel: sesiones guiadas con temporizador y sonido.
+import { I } from './iconos.js';
 import { guardar, todos, nuevoId, getAjuste, setAjuste } from './db.js';
 import { esc, pantallaEncendida } from './util.js';
 import { pitido, vibrar, desbloquearAudio } from './sonido.js';
@@ -34,9 +35,9 @@ function campoNum(nombre, etiqueta, valor, sufijo, min = 1, max = 600) {
     <label class="ajuste">
       <span>${etiqueta}</span>
       <span class="ajuste-ctrl">
-        <button type="button" class="mini" data-paso="-1" data-para="${nombre}">−</button>
+        <button type="button" class="mini" data-paso="-1" data-para="${nombre}" aria-label="Menos">${I('menos')}</button>
         <input type="number" inputmode="numeric" name="${nombre}" value="${valor}" min="${min}" max="${max}">
-        <button type="button" class="mini" data-paso="1" data-para="${nombre}">+</button>
+        <button type="button" class="mini" data-paso="1" data-para="${nombre}" aria-label="Más">${I('mas')}</button>
         <span class="muted suf">${sufijo}</span>
       </span>
     </label>`;
@@ -89,7 +90,7 @@ export async function vistaVacio() {
         <div class="muted" data-info>Repetición 1 de ${c.reps}</div>
       </div>
       <div class="reps-hechas" data-hechas></div>
-      <button class="btn btn-primario btn-bloque btn-xl" data-accion="principal">▶ Empezar</button>
+      <button class="btn btn-primario btn-bloque btn-xl" data-accion="principal">${I('play')} Empezar</button>
       <button class="btn btn-bloque" data-accion="terminar" hidden style="margin-top:8px">Terminar y guardar</button>
 
       <form class="card ajustes-guiada" data-config>
@@ -145,7 +146,7 @@ export function montarVacio(vista, recargar) {
     SON.contraer();
     fase('Vacío: aguanta', 'activo');
     $('[data-info]').textContent = `Repetición ${reps.length + 1} de ${c.reps} · objetivo ${c.objetivoSeg} s`;
-    btn.textContent = '■ Soltar';
+    btn.innerHTML = `${I('stop')} Soltar`;
   };
 
   const terminarRep = () => {
@@ -158,7 +159,7 @@ export function montarVacio(vista, recargar) {
     t0 = Date.now();
     ultimoSeg = -1;
     fase('Respira y descansa', 'descanso');
-    btn.textContent = '⏭ Empezar ya';
+    btn.innerHTML = `${I('saltar')} Empezar ya`;
   };
 
   const finalizar = async () => {
@@ -255,7 +256,7 @@ export async function vistaKegel() {
         <div class="muted" data-info>Hoy: ${deHoy} ${deHoy === 1 ? 'sesión' : 'sesiones'} (recomendado unas 3)</div>
         <div class="barra-prog"><div data-prog></div></div>
       </div>
-      <button class="btn btn-primario btn-bloque btn-xl" data-accion="principal">▶ Empezar</button>
+      <button class="btn btn-primario btn-bloque btn-xl" data-accion="principal">${I('play')} Empezar</button>
       <button class="btn btn-bloque" data-accion="terminar" hidden style="margin-top:8px">Terminar y guardar</button>
 
       <form class="card ajustes-guiada" data-config>
@@ -349,16 +350,16 @@ export function montarKegel(vista, recargar) {
       fases.unshift({ tipo: 'pausa', nombre: 'Prepárate', seg: 3, clase: '', son: 'tic' });
       total += 3;
       timer = setInterval(tic, 100);
-      btn.textContent = '❚❚ Pausa';
+      btn.innerHTML = `${I('pausa')} Pausa`;
       entrar(0);
     } else if (pausadoResta === null) {
       pausadoResta = finFase - Date.now();
-      btn.textContent = '▶ Seguir';
+      btn.innerHTML = `${I('play')} Seguir`;
       $('[data-fase]').textContent = 'En pausa';
     } else {
       finFase = Date.now() + pausadoResta;
       pausadoResta = null;
-      btn.textContent = '❚❚ Pausa';
+      btn.innerHTML = `${I('pausa')} Pausa`;
       $('[data-fase]').textContent = fases[i].nombre;
     }
   });

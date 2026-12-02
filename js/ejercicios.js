@@ -1,4 +1,5 @@
 import { todos, obtener, guardar, nuevoId, porIndice } from './db.js';
+import { I } from './iconos.js';
 import { esc } from './util.js';
 
 export const TIPOS = {
@@ -26,7 +27,7 @@ export async function vistaLista() {
     <a class="card item" href="#ejercicios/editar/${e.id}">
       <div class="fila">
         <h2>${esc(e.nombre)}</h2>
-        <span class="pill">${e.tipo === 'tiempo' ? '⏱ tiempo' : '🔁 reps'}${e.usaPeso ? ' · kg' : ''}</span>
+        <span class="pill">${e.tipo === 'tiempo' ? `${I('reloj')} tiempo` : `${I('repetir')} reps`}${e.usaPeso ? ' · kg' : ''}</span>
       </div>
       ${e.notas ? `<p>${esc(e.notas)}</p>` : ''}
     </a>`).join('');

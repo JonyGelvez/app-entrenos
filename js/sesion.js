@@ -1,4 +1,5 @@
 // Paso 3: registrar entrenos (sesiones con ejercicios y series).
+import { I } from './iconos.js';
 import { obtener, guardar, borrar, todos, porIndice, nuevoId, getAjuste, setAjuste } from './db.js';
 import { esc, pantallaEncendida, avisoEntrenoEnCurso, quitarAvisoEntreno } from './util.js';
 import { listarEjercicios } from './ejercicios.js';
@@ -162,7 +163,7 @@ export async function vistaInicio() {
       <a class="card item" href="#sesion/${s.id}">
         <div class="fila"><h2>${esc(fechaLarga(s.inicio))}</h2><span class="pill">${min} min</span></div>
         <div class="fila"><p>${series.length} series · ${esc(nombres.join(', ') || 'Sin ejercicios')}</p>
-          <button class="mini" data-copiar-entreno="${s.id}" aria-label="Copiar este entreno">📋</button></div>
+          <button class="mini" data-copiar-entreno="${s.id}" aria-label="Copiar este entreno">${I('copiar')}</button></div>
       </a>`;
   }));
 
@@ -175,21 +176,21 @@ export async function vistaInicio() {
           <p>${r.items.map((i) => esc(ejercicios.get(i.ejercicioId)?.nombre || '?')).join(', ')}</p>
         </div>
         <span class="acciones">
-          <button class="mini" data-accion="borrar-rutina" data-id="${r.id}" aria-label="Borrar rutina">🗑</button>
-          ${activa ? '' : `<button class="mini acento" data-accion="empezar-rutina" data-id="${r.id}">▶</button>`}
+          <button class="mini" data-accion="borrar-rutina" data-id="${r.id}" aria-label="Borrar rutina">${I('basura')}</button>
+          ${activa ? '' : `<button class="mini acento" data-accion="empezar-rutina" data-id="${r.id}" aria-label="Empezar rutina">${I('play')}</button>`}
         </span>
       </div>
     </div>`).join('');
 
   return `
     ${activa
-      ? `<a class="btn btn-primario btn-bloque btn-xl" href="#sesion/${activa}">▶ Continuar entreno</a>`
-      : `<button class="btn btn-primario btn-bloque btn-xl" data-accion="iniciar">▶ Entreno libre</button>`}
+      ? `<a class="btn btn-primario btn-bloque btn-xl" href="#sesion/${activa}">${I('play')} Continuar entreno</a>`
+      : `<button class="btn btn-primario btn-bloque btn-xl" data-accion="iniciar">${I('play')} Entreno libre</button>`}
     <p class="error" data-error hidden></p>
 
     <div class="atajos">
-      <a class="card item atajo" href="#vacio"><span class="ico">🫁</span><span>Vacío abdominal</span></a>
-      <a class="card item atajo" href="#kegel"><span class="ico">⏱️</span><span>Kegel</span></a>
+      <a class="card item atajo" href="#vacio"><span class="ico">${I('aire')}</span><span>Vacío abdominal</span></a>
+      <a class="card item atajo" href="#kegel"><span class="ico">${I('pulso')}</span><span>Kegel</span></a>
     </div>
 
     <div class="fila seccion-fila">
@@ -241,14 +242,14 @@ export async function vistaSesion(id) {
           ${conPeso ? `<input inputmode="decimal" data-campo="pesoKg" value="${s.pesoKg ?? ''}" placeholder="${ant?.pesoKg ?? 'kg'}" aria-label="Peso en kg">` : '<span></span>'}
           <div class="valor">
             <input inputmode="numeric" data-campo="${tiempo ? 'segundos' : 'reps'}" value="${(tiempo ? s.segundos : s.reps) ?? ''}" placeholder="${esc(s.objetivo || (tiempo ? 'seg' : 'reps'))}" aria-label="${tiempo ? 'Segundos' : 'Repeticiones'}">
-            ${tiempo ? `<button class="mini" data-accion="crono" aria-label="Cronómetro">⏱</button>` : ''}
+            ${tiempo ? `<button class="mini" data-accion="crono" aria-label="Cronómetro">${I('reloj')}</button>` : ''}
           </div>
-          <button class="check" data-accion="check" aria-label="Marcar serie hecha">✓</button>
+          <button class="check" data-accion="check" aria-label="Marcar serie hecha">${I('check')}</button>
         </div>
         <div class="serie-sub">
           <span class="ant">${esc(antTxt)}</span>
-          <button class="chip ${s.fallo ? 'on' : ''}" data-accion="fallo" aria-pressed="${!!s.fallo}">🔥 Fallo</button>
-          <button class="chip ${s.nota ? 'on' : ''}" data-accion="nota-serie" aria-label="Nota de la serie">📝</button>
+          <button class="chip ${s.fallo ? 'on' : ''}" data-accion="fallo" aria-pressed="${!!s.fallo}">${I('llama')} Fallo</button>
+          <button class="chip ${s.nota ? 'on' : ''}" data-accion="nota-serie" aria-label="Nota de la serie">${I('nota')}</button>
         </div>
         <input class="nota-serie" data-texto-serie="nota" value="${esc(s.nota || '')}" placeholder="Nota de esta serie (técnica, molestia...)" ${s.nota ? '' : 'hidden'}>
       </div>`;
@@ -259,12 +260,12 @@ export async function vistaSesion(id) {
       <section class="card ej" data-ej="${ejId}">
         <div class="fila">
           <h2>${esc(ej.nombre)}</h2>
-          <button class="mini" data-accion="quitar-ej" aria-label="Quitar ejercicio">✕</button>
+          <button class="mini" data-accion="quitar-ej" aria-label="Quitar ejercicio">${I('x')}</button>
         </div>
         ${ej.repsMax ? `<p class="anterior">Objetivo: ${ej.repsMin}${ej.repsMax !== ej.repsMin ? `-${ej.repsMax}` : ''} reps</p>` : ''}
         ${tiempo && ej.objetivoSeg ? `<p class="anterior">Objetivo: ${ej.objetivoSeg} s</p>` : ''}
         <div class="fila ej-opciones">
-          <label class="desc-ej">⏸ Descanso
+          <label class="desc-ej">${I('descanso')} Descanso
             <select data-descanso-ej="${ejId}">
               <option value="">Igual que el entreno</option>
               ${DESCANSOS.map((d) => `<option value="${d}" ${d === descEj ? 'selected' : ''}>${mmss(d)}</option>`).join('')}
@@ -276,21 +277,21 @@ export async function vistaSesion(id) {
         </div>
         ${filas}
         <button class="btn btn-bloque" data-accion="agregar-serie">+ Serie</button>
-        <input class="nota-ej" data-nota-ej="${ejId}" value="${esc(ses.notasEj?.[ejId] || '')}" placeholder="📝 Notas de ${esc(ej.nombre)} en este entreno">
+        <input class="nota-ej" data-nota-ej="${ejId}" value="${esc(ses.notasEj?.[ejId] || '')}" placeholder="Notas de ${esc(ej.nombre)} en este entreno">
       </section>`;
   }));
 
   const lista = await listarEjercicios();
   const opciones = lista.map((e) => `
     <button class="opcion-ej" data-accion="elegir-ej" data-id="${e.id}">
-      <span>${esc(e.nombre)}</span><span class="muted">${e.tipo === 'tiempo' ? '⏱' : '🔁'}</span>
+      <span>${esc(e.nombre)}</span><span class="muted">${e.tipo === 'tiempo' ? I('reloj') : I('repetir')}</span>
     </button>`).join('');
 
   return `
     ${banner ? `<section class="card terminado">
-      <h2>✅ Entreno terminado</h2>
+      <h2>${I('hecho')} Entreno terminado</h2>
       <p>Cópialo y pégalo en el chat de rutinas para planear el siguiente.</p>
-      <button class="btn btn-primario btn-bloque" data-copiar-entreno="${id}" style="margin-top:12px">📋 Copiar este entreno</button>
+      <button class="btn btn-primario btn-bloque" data-copiar-entreno="${id}" style="margin-top:12px">${I('copiar')} Copiar este entreno</button>
     </section>` : ''}
     <section class="card" data-sesion="${id}">
       <label class="campo">Fecha y hora
@@ -313,7 +314,7 @@ export async function vistaSesion(id) {
 
     <div class="selector" data-selector hidden>
       <div class="selector-caja">
-        <div class="fila"><h2>Elegir ejercicio</h2><button class="mini" data-accion="cerrar-selector" aria-label="Cerrar">✕</button></div>
+        <div class="fila"><h2>Elegir ejercicio</h2><button class="mini" data-accion="cerrar-selector" aria-label="Cerrar">${I('x')}</button></div>
         <div class="selector-lista">${opciones || '<p class="muted">No tienes ejercicios todavía.</p>'}</div>
         <a class="btn btn-bloque" href="#ejercicios/nuevo/volver">Crear ejercicio nuevo</a>
       </div>
@@ -327,7 +328,7 @@ export async function vistaSesion(id) {
     ${activa
       ? '<button class="btn btn-primario btn-bloque" data-accion="terminar">Terminar entreno</button>'
       : '<a class="btn btn-primario btn-bloque" href="#entrenar">Listo</a>'}
-    <button class="btn btn-bloque" data-copiar-entreno="${id}" style="margin-top:8px">📋 Copiar este entreno</button>
+    <button class="btn btn-bloque" data-copiar-entreno="${id}" style="margin-top:8px">${I('copiar')} Copiar este entreno</button>
     <button class="btn btn-peligro btn-bloque" data-accion="borrar-sesion" style="margin-top:8px">${activa ? 'Descartar entreno' : 'Borrar entreno'}</button>`;
 }
 
@@ -346,7 +347,7 @@ export function montarSesion(vista, id, recargar) {
   const pintarDuracion = () => {
     if (!inicioSes) return;
     const t = mmss(((activaSes ? Date.now() : finSes) - inicioSes) / 1000);
-    if (cabecera) { cabecera.textContent = `⏱ ${t}`; cabecera.hidden = false; }
+    if (cabecera) { cabecera.innerHTML = `${I('reloj')}<span>${t}</span>`; cabecera.hidden = false; }
     const dur = vista.querySelector('[data-duracion]');
     if (dur) dur.textContent = t;
   };
@@ -500,7 +501,7 @@ export function montarSesion(vista, id, recargar) {
         crono.serieId = s.id;
         crono.inicio = Date.now();
         pantallaEncendida('crono-serie', true);
-        b.textContent = '■';
+        b.innerHTML = I('stop');
         b.classList.add('activo');
         avisoCorto();
       }
@@ -540,7 +541,7 @@ export function montarSesion(vista, id, recargar) {
   // Al volver a la app, retomar el cronómetro de una serie si seguía corriendo
   if (crono.serieId) {
     const btn = vista.querySelector(`[data-serie="${crono.serieId}"] [data-accion=crono]`);
-    if (btn) { btn.textContent = '■'; btn.classList.add('activo'); }
+    if (btn) { btn.innerHTML = I('stop'); btn.classList.add('activo'); }
   }
 
   return () => {
@@ -563,16 +564,16 @@ async function pararCrono(fila, s) {
   const inp = fila.querySelector('[data-campo=segundos]');
   if (inp) inp.value = s.segundos;
   const btn = fila.querySelector('[data-accion=crono]');
-  if (btn) { btn.textContent = '⏱'; btn.classList.remove('activo'); }
+  if (btn) { btn.innerHTML = I('reloj'); btn.classList.remove('activo'); }
 }
 
 function confirmar(b) {
   if (b.dataset.confirmar === 'si') return true;
   b.dataset.confirmar = 'si';
-  b.dataset.textoOriginal = b.textContent;
+  b.dataset.htmlOriginal = b.innerHTML;
   b.textContent = b.classList.contains('mini') ? '¿Seguro?' : 'Toca otra vez para confirmar';
   setTimeout(() => {
-    if (b.isConnected) { b.dataset.confirmar = ''; b.textContent = b.dataset.textoOriginal; }
+    if (b.isConnected) { b.dataset.confirmar = ''; b.innerHTML = b.dataset.htmlOriginal; }
   }, 4000);
   return false;
 }
@@ -612,7 +613,7 @@ async function nuevaSerie(sesionId, ejercicioId) {
 
 // ---------- Barra de descanso ----------
 
-const descanso = { fin: 0, intervalo: null };
+const descanso = { fin: 0, total: 0, intervalo: null };
 let barra = null;
 
 function crearBarra() {
@@ -623,14 +624,16 @@ function crearBarra() {
   barra.innerHTML = `
     <span>Descanso</span>
     <span class="num" data-restante>0:00</span>
-    <button class="mini" data-d="-15">−15</button>
+    <button class="mini" data-d="-15">-15</button>
     <button class="mini" data-d="15">+15</button>
-    <button class="mini" data-d="saltar">Saltar</button>`;
+    <button class="mini" data-d="saltar">Saltar</button>
+    <div class="progreso-desc" data-progreso-desc></div>`;
   barra.addEventListener('click', (ev) => {
     const d = ev.target.closest('[data-d]')?.dataset.d;
     if (!d) return;
     if (d === 'saltar') return pararDescanso();
     descanso.fin += Number(d) * 1000;
+    descanso.total = Math.max(descanso.total + Number(d), 1);
     pintarDescanso();
   });
   document.body.appendChild(barra);
@@ -640,6 +643,8 @@ function crearBarra() {
 function pintarDescanso() {
   const restante = (descanso.fin - Date.now()) / 1000;
   barra.querySelector('[data-restante]').textContent = mmss(Math.ceil(restante));
+  const total = Math.max(1, descanso.total || 1);
+  barra.querySelector('[data-progreso-desc]').style.width = `${Math.max(0, Math.min(100, (restante / total) * 100))}%`;
   if (restante <= 0) {
     avisoFin();
     pararDescanso();
@@ -649,6 +654,7 @@ function pintarDescanso() {
 export function iniciarDescanso(seg) {
   crearBarra();
   descanso.fin = Date.now() + seg * 1000;
+  descanso.total = seg;
   barra.hidden = false;
   clearInterval(descanso.intervalo);
   descanso.intervalo = setInterval(pintarDescanso, 250);

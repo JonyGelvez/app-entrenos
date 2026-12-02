@@ -1,4 +1,5 @@
 import { abrirDB, contar, pedirPersistencia, getAjuste, setAjuste, ALMACENES } from './db.js';
+import { I } from './iconos.js';
 import { esc, copiarTexto, avisoEntrenoEnCurso } from './util.js';
 import * as Ejercicios from './ejercicios.js';
 import * as Sesion from './sesion.js';
@@ -8,7 +9,7 @@ import * as Progreso from './progreso.js';
 import * as Exportar from './exportar.js';
 import { desbloquearAudio } from './sonido.js';
 
-export const APP_VERSION = '1.2.0';
+export const APP_VERSION = '1.3.0';
 
 let vista = document.getElementById('vista');
 const titulo = document.getElementById('titulo');
@@ -68,9 +69,9 @@ const vistas = {
         <h2>Respaldo en Google Drive</h2>
         <p>Guarda una copia completa. En el menú que aparece, elige <b>Drive</b> y la carpeta que quieras.</p>
         <p class="${diasDesde === null || diasDesde > 7 ? 'error' : 'muted'}">${ultimo ? `Último respaldo: hace ${diasDesde === 0 ? 'menos de un día' : `${diasDesde} ${diasDesde === 1 ? 'día' : 'días'}`}` : 'Aún no has hecho ningún respaldo.'}</p>
-        <button class="btn btn-primario btn-bloque" data-accion="respaldar" style="margin-top:12px">☁️ Respaldar ahora</button>
+        <button class="btn btn-primario btn-bloque" data-accion="respaldar" style="margin-top:12px">${I('nube')} Respaldar ahora</button>
         <label class="btn btn-bloque archivo" style="margin-top:8px">
-          ♻️ Restaurar desde archivo
+          ${I('restaurar')} Restaurar desde archivo
           <input type="file" accept="application/json,.json" data-accion="restaurar" hidden>
         </label>
         <p class="muted" style="margin-top:8px">Restaurar reemplaza todos los datos de este celular por los del archivo.</p>
@@ -78,8 +79,8 @@ const vistas = {
       <section class="card">
         <h2>Exportar</h2>
         <p>CSV con todos tus entrenos, vacío y Kegel. Se abre en Excel o Google Sheets.</p>
-        <button class="btn btn-bloque" data-accion="csv" style="margin-top:12px">📄 Exportar CSV</button>
-        <button class="btn btn-bloque" data-accion="copiar-resumen" style="margin-top:8px">📋 Copiar resumen para el chat</button>
+        <button class="btn btn-bloque" data-accion="csv" style="margin-top:12px">${I('archivo')} Exportar CSV</button>
+        <button class="btn btn-bloque" data-accion="copiar-resumen" style="margin-top:8px">${I('copiar')} Copiar resumen para el chat</button>
       </section>
       <p class="muted centrado" data-estado ${avisoAjustes ? '' : 'hidden'}>${esc(avisoAjustes)}</p>
       <section class="card">
@@ -91,7 +92,7 @@ const vistas = {
       <section class="card">
         <h2>Acerca de</h2>
         <p>Versión ${APP_VERSION} · ${instalada ? 'instalada' : 'en el navegador'}</p>
-        <button class="btn btn-bloque" data-accion="forzar-actualizacion" style="margin-top:12px">🔄 Buscar actualización</button>
+        <button class="btn btn-bloque" data-accion="forzar-actualizacion" style="margin-top:12px">${I('actualizar')} Buscar actualización</button>
         <p class="muted" style="margin-top:6px">Descarga la última versión de la app. Tus datos no se tocan.</p>
         ${primeraVez ? `<p class="muted">Usándola desde ${new Date(primeraVez).toLocaleDateString('es')}</p>` : ''}
       </section>`;
@@ -143,9 +144,9 @@ function mostrarError(v, msg) {
 function confirmar(b, texto = 'Toca otra vez para confirmar') {
   if (b.dataset.confirmar === 'si') return true;
   b.dataset.confirmar = 'si';
-  const orig = b.textContent;
+  const orig = b.innerHTML;
   b.textContent = texto;
-  setTimeout(() => { if (b.isConnected) { b.dataset.confirmar = ''; b.textContent = orig; } }, 4000);
+  setTimeout(() => { if (b.isConnected) { b.dataset.confirmar = ''; b.innerHTML = orig; } }, 4000);
   return false;
 }
 
@@ -214,10 +215,10 @@ document.addEventListener('click', async (ev) => {
   ev.preventDefault();
   ev.stopPropagation();
   const r = await copiarTexto(await Sesion.entrenoTexto(b.dataset.copiarEntreno));
-  const orig = b.dataset.textoOriginal || b.textContent;
-  b.dataset.textoOriginal = orig;
-  b.textContent = r === 'copiado' ? (b.classList.contains('mini') ? '✓' : '✓ Copiado, pégalo en el chat') : r ? '✓' : 'No se pudo copiar';
-  setTimeout(() => { if (b.isConnected) b.textContent = orig; }, 2500);
+  const orig = b.dataset.htmlOriginal || b.innerHTML;
+  b.dataset.htmlOriginal = orig;
+  b.innerHTML = r === 'copiado' ? (b.classList.contains('mini') ? I('check') : `${I('check')} Copiado, pégalo en el chat`) : r ? I('check') : 'No se pudo copiar';
+  setTimeout(() => { if (b.isConnected) b.innerHTML = orig; }, 2500);
 }, true);
 
 function montarProgreso(v) {

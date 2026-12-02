@@ -1,4 +1,5 @@
 // Historial, récords, gráficas y sugerencias de progresión.
+import { I } from './iconos.js';
 //
 // Reglas de progresión (ver plan v1):
 // - Doble progresión: cada ejercicio tiene un rango de reps (por defecto 8-12).
@@ -162,7 +163,7 @@ function conRecords(valores) {
   });
 }
 
-const ETIQUETA = { subir: '⬆ Subir', casi: '🔥 Casi', seguir: '➡ Seguir', mantener: '⏸ Mantener', nuevo: '•' };
+const ETIQUETA = { subir: `${I('arriba')} Subir`, casi: `${I('llama')} Casi`, seguir: `${I('derecha')} Seguir`, mantener: `${I('igual')} Mantener`, nuevo: '·' };
 
 // ---------- Vistas ----------
 
@@ -191,7 +192,7 @@ export async function vistaProgreso() {
       <div class="card stat"><span class="num">${sesiones.length}</span><span class="muted">en total</span></div>
     </div>
 
-    <button class="btn btn-bloque" data-accion="copiar-resumen">📋 Copiar resumen para el chat</button>
+    <button class="btn btn-bloque" data-accion="copiar-resumen">${I('copiar')} Copiar resumen para el chat</button>
     <p class="muted centrado" data-copiado hidden>Copiado. Pégalo en el chat para que revisemos tu progreso.</p>
 
     <h3 class="seccion">Por ejercicio</h3>
@@ -201,13 +202,13 @@ export async function vistaProgreso() {
           <h2>${esc(x.ej.nombre)}</h2>
           <span class="pill nivel-${x.sug.nivel}">${ETIQUETA[x.sug.nivel]}</span>
         </div>
-        <p><b>${esc(x.sug.titulo)}</b> · récord ${x.ej.tipo === 'tiempo' ? `${x.rec.maxSeg} s` : `${x.rec.maxReps} reps`}${x.rec.maxKg ? ` · ${x.rec.maxKg} kg` : ''}${x.rec.nuevos.length ? ' · 🏆 nuevo récord' : ''}</p>
+        <p><b>${esc(x.sug.titulo)}</b> · récord ${x.ej.tipo === 'tiempo' ? `${x.rec.maxSeg} s` : `${x.rec.maxReps} reps`}${x.rec.maxKg ? ` · ${x.rec.maxKg} kg` : ''}${x.rec.nuevos.length ? ` · ${I('trofeo')} récord` : ''}</p>
       </a>`).join('') || '<p class="muted">Cuando termines entrenos verás aquí tu progreso por ejercicio.</p>'}
 
     <h3 class="seccion">Vacío y Kegel</h3>
     <div class="atajos">
-      <a class="card item atajo" href="#vacio"><span class="ico">🫁</span><span>Vacío</span><span class="muted">${vacio.length} ${vacio.length === 1 ? 'sesión' : 'sesiones'}${vacioRec ? ` · récord ${vacioRec} s` : ''}</span></a>
-      <a class="card item atajo" href="#kegel"><span class="ico">⏱️</span><span>Kegel</span><span class="muted">${kegelSemana} esta semana</span></a>
+      <a class="card item atajo" href="#vacio"><span class="ico">${I('aire')}</span><span>Vacío</span><span class="muted">${vacio.length} ${vacio.length === 1 ? 'sesión' : 'sesiones'}${vacioRec ? ` · récord ${vacioRec} s` : ''}</span></a>
+      <a class="card item atajo" href="#kegel"><span class="ico">${I('pulso')}</span><span>Kegel</span><span class="muted">${kegelSemana} esta semana</span></a>
     </div>
 
     <h3 class="seccion">Historial</h3>
@@ -215,7 +216,7 @@ export async function vistaProgreso() {
       <a class="card item compacta" href="#sesion/${s.id}">
         <div class="fila"><span>${esc(fechaLarga(s.inicio))}</span><span class="pill">${mmss((new Date(s.fin) - new Date(s.inicio)) / 1000)}</span></div>
         <div class="fila"><p>${esc(s.ejercicios.map((e) => nombres.get(e) || '?').join(', ') || 'Sin ejercicios')}</p>
-          <button class="mini" data-copiar-entreno="${s.id}" aria-label="Copiar este entreno">📋</button></div>
+          <button class="mini" data-copiar-entreno="${s.id}" aria-label="Copiar este entreno">${I('copiar')}</button></div>
       </a>`).join('') || '<p class="muted">Sin entrenos todavía.</p>'}`;
 }
 
@@ -248,7 +249,7 @@ export async function vistaEjercicio(id) {
       ${rec.maxKg ? `<div class="card stat"><span class="num">${rec.maxKg}</span><span class="muted">máx. kg</span></div>` : ''}
       ${rec.maxVolumen ? `<div class="card stat"><span class="num">${Math.round(rec.maxVolumen)}</span><span class="muted">volumen (kg×reps)</span></div>` : ''}
     </div>
-    ${rec.nuevos.length ? `<p class="centrado">🏆 Nuevo récord en el último entreno: ${esc(rec.nuevos.join(', '))}</p>` : ''}
+    ${rec.nuevos.length ? `<p class="centrado record">${I('trofeo')} Nuevo récord en el último entreno: ${esc(rec.nuevos.join(', '))}</p>` : ''}
 
     <section class="card"><h2>${tiempo ? 'Mejor serie (segundos)' : 'Máximo de reps en una serie'}</h2>${grafico(principal, { unidad: tiempo ? ' s' : ' reps', etiqueta: 'Mejor serie por entreno' })}</section>
     <section class="card"><h2>${tiempo ? 'Segundos totales' : 'Reps totales'} por entreno</h2>${grafico(total, { unidad: tiempo ? ' s' : ' reps', etiqueta: 'Total por entreno' })}</section>

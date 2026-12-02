@@ -1,4 +1,5 @@
 // Rutinas (plantillas) importadas pegando texto desde el chat.
+import { I } from './iconos.js';
 import { todos, obtener, guardar, borrar, nuevoId, setAjuste } from './db.js';
 import { esc } from './util.js';
 import { listarEjercicios } from './ejercicios.js';
@@ -127,7 +128,7 @@ export async function vistaImportar() {
       <label>Texto de la rutina
         <textarea name="texto" rows="10" placeholder="${esc(EJEMPLO)}"></textarea>
       </label>
-      <button type="button" class="btn" data-accion="pegar">📋 Pegar del portapapeles</button>
+      <button type="button" class="btn" data-accion="pegar">${I('portapapeles')} Pegar del portapapeles</button>
       <div data-vista-previa></div>
       <p class="error" data-error hidden></p>
       <button class="btn btn-primario btn-bloque" type="submit">Importar rutina</button>

@@ -42,7 +42,7 @@ export async function avisoEntrenoEnCurso(sesionId, inicioISO, { pedirPermiso = 
     if (Notification.permission !== 'granted') return;
     const reg = await navigator.serviceWorker.ready;
     const hora = new Date(inicioISO).toLocaleTimeString('es', { hour: '2-digit', minute: '2-digit' });
-    await reg.showNotification('🏋️ Entreno en curso', {
+    await reg.showNotification('Entreno en curso', {
       body: `Desde las ${hora}. Toca para volver al entreno.`,
       tag: 'entreno-en-curso',
       renotify: false,
