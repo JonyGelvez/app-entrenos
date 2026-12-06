@@ -9,7 +9,7 @@ import * as Progreso from './progreso.js';
 import * as Exportar from './exportar.js';
 import { desbloquearAudio } from './sonido.js';
 
-export const APP_VERSION = '1.3.1';
+export const APP_VERSION = '1.3.2';
 
 let vista = document.getElementById('vista');
 const titulo = document.getElementById('titulo');
@@ -124,11 +124,12 @@ async function mostrar(hash, { mantenerScroll = false } = {}) {
   titulo.textContent = res.titulo || TITULOS[ruta];
   const tab = res.tab || ruta;
   document.querySelectorAll('.tab').forEach((t) => t.classList.toggle('activo', t.dataset.ruta === tab));
+  // Guardar la posición ANTES de vaciar la pantalla: con la página vacía el navegador ya la pone en 0
+  const y = window.scrollY;
   // Reemplazar el contenedor quita los listeners de la pantalla anterior
   const nueva = vista.cloneNode(false);
   vista.replaceWith(nueva);
   vista = nueva;
-  const y = window.scrollY;
   vista.innerHTML = res.html;
   window.scrollTo(0, mantenerScroll ? y : 0);
   if (res.montar) limpiar = res.montar(vista, () => mostrar(hash, { mantenerScroll: true })) || (() => {});

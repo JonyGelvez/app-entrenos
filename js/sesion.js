@@ -534,7 +534,8 @@ export function montarSesion(vista, id, recargar) {
       quitarAvisoEntreno();
       await terminarSesion(id);
       recienTerminada = id;
-      recargar();
+      await recargar();
+      window.scrollTo(0, 0); // al terminar, subir para ver el aviso y el botón Copiar
       return;
     }
 
