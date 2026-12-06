@@ -250,6 +250,7 @@ export async function vistaSesion(id) {
           <span class="ant">${esc(antTxt)}</span>
           <button class="chip ${s.fallo ? 'on' : ''}" data-accion="fallo" aria-pressed="${!!s.fallo}">${I('llama')} Fallo</button>
           <button class="chip ${s.nota ? 'on' : ''}" data-accion="nota-serie" aria-label="Nota de la serie">${I('nota')}</button>
+          <button class="chip borrar" data-accion="borrar-serie" aria-label="Borrar serie">${I('basura')}</button>
         </div>
         <input class="nota-serie" data-texto-serie="nota" value="${esc(s.nota || '')}" placeholder="Nota de esta serie (técnica, molestia...)" ${s.nota ? '' : 'hidden'}>
       </div>`;
@@ -459,6 +460,15 @@ export function montarSesion(vista, id, recargar) {
       return;
     }
 
+    if (accion === 'borrar-serie') {
+      // Primer toque pide confirmar; el segundo borra la serie
+      if (!confirmar(b)) return;
+      if (crono.serieId === fila.dataset.serie) { crono.serieId = null; pantallaEncendida('crono-serie', false); }
+      await borrar('series', fila.dataset.serie);
+      recargar();
+      return;
+    }
+
     if (accion === 'nota-serie') {
       const inp = fila.querySelector('[data-texto-serie]');
       if (inp.hidden) { inp.hidden = false; inp.focus(); } else if (!inp.value) inp.hidden = true;
@@ -571,7 +581,7 @@ function confirmar(b) {
   if (b.dataset.confirmar === 'si') return true;
   b.dataset.confirmar = 'si';
   b.dataset.htmlOriginal = b.innerHTML;
-  b.textContent = b.classList.contains('mini') ? '¿Seguro?' : 'Toca otra vez para confirmar';
+  b.textContent = b.classList.contains('mini') || b.classList.contains('chip') ? '¿Borrar?' : 'Toca otra vez para confirmar';
   setTimeout(() => {
     if (b.isConnected) { b.dataset.confirmar = ''; b.innerHTML = b.dataset.htmlOriginal; }
   }, 4000);

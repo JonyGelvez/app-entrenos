@@ -1,6 +1,6 @@
 // Service worker: guarda la app en el celular para que funcione sin internet.
 // Para publicar una versión nueva, sube VERSION (y APP_VERSION en js/app.js).
-const VERSION = '1.3.0';
+const VERSION = '1.3.1';
 const CACHE = `mis-entrenos-${VERSION}`;
 
 const ARCHIVOS = [

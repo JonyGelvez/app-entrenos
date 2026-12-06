@@ -366,3 +366,5 @@ svg.i { width: 1.15em; height: 1.15em; fill: none; stroke: currentColor; stroke-
 .g-area { fill: color-mix(in srgb, var(--accent) 12%, transparent); }
 .g-rec { fill: #fff; stroke: var(--surface); stroke-width: 2; }
 .record svg.i { color: var(--accent); }
+.chip.borrar { color: var(--muted); }
+.chip.borrar[data-confirmar=si] { border-color: var(--danger); color: var(--danger); }
