@@ -1,5 +1,6 @@
 // Exportar a CSV, respaldo completo (JSON) y restauración.
 import { todos, getAjuste, setAjuste, reemplazarTodo, ALMACENES } from './db.js';
+import { aUnidad, uPeso } from './unidades.js';
 
 const hoy = () => new Date().toISOString().slice(0, 10);
 
@@ -21,7 +22,7 @@ export async function generarCSV() {
   const series = (await todos('series')).filter((s) => sesiones.has(s.sesionId) && (s.hecho || s.reps || s.segundos));
   const guiadas = await todos('guiadas');
 
-  const filas = [['fecha', 'actividad', 'ejercicio', 'tipo', 'serie', 'reps', 'segundos', 'peso_kg', 'notas']];
+  const filas = [['fecha', 'actividad', 'ejercicio', 'tipo', 'serie', 'reps', 'segundos', `peso_${uPeso()}`, 'notas']];
   const porSesion = new Map();
   for (const s of series) {
     if (!porSesion.has(s.sesionId)) porSesion.set(s.sesionId, []);
@@ -35,7 +36,7 @@ export async function generarCSV() {
       const ej = ejercicios.get(s.ejercicioId);
       const k = (contador.get(s.ejercicioId) || 0) + 1;
       contador.set(s.ejercicioId, k);
-      filas.push([fechaLocal(ses.inicio), 'entreno', ej?.nombre || 'Ejercicio borrado', ej?.tipo || '', k, s.reps, s.segundos, s.pesoKg, k === 1 ? ses.notas : '']);
+      filas.push([fechaLocal(ses.inicio), 'entreno', ej?.nombre || 'Ejercicio borrado', ej?.tipo || '', k, s.reps, s.segundos, aUnidad(s.pesoKg), k === 1 ? ses.notas : '']);
     }
   }
   for (const g of guiadas.sort((a, b) => a.inicio.localeCompare(b.inicio))) {

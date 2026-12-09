@@ -3,11 +3,12 @@ import { I } from './iconos.js';
 import { todos, obtener, guardar, borrar, nuevoId, setAjuste } from './db.js';
 import { esc } from './util.js';
 import { listarEjercicios } from './ejercicios.js';
+import { leerPesoTexto, fmtPeso } from './unidades.js';
 import { iniciarSesion, sesionActivaId } from './sesion.js';
 
 export const EJEMPLO = `RUTINA: Full body A
 DESCANSO: 90s
-- Sentadillas | reps | 3x10-15 | 7kg | descanso 120s
+- Sentadillas | reps | 3x10-15 | 15lb | descanso 120s
 - Flexiones | reps | 3x8-12
 - Remo con botella | reps | 3x10-12 | 7kg
 - Plancha | tiempo | 3x30s | descanso 45s
@@ -32,7 +33,7 @@ export function interpretar(texto) {
     if (/^[-*•\d]/.test(l) && l.includes('|')) {
       const partes = l.replace(/^([-*•]|\d+[.)])\s*/, '').split('|').map((p) => p.trim());
       const nombre = partes[0];
-      let tipo = null, series = 3, repsMin = null, repsMax = null, segundos = null, pesoKg = null, descansoSeg = null;
+      let tipo = null, series = 3, repsMin = null, repsMax = null, segundos = null, segMin = null, pesoKg = null, descansoSeg = null;
       for (const p of partes.slice(1)) {
         const q = normal(p);
         // descanso 90s, desc 2min, 60s de descanso
@@ -42,7 +43,14 @@ export function interpretar(texto) {
         }
         if (q === 'reps' || q === 'repeticiones') { tipo = 'reps'; continue; }
         if (q === 'tiempo' || q === 'segundos') { tipo = 'tiempo'; continue; }
-        if ((m = q.match(/^([\d.,]+)\s*kg$/))) { pesoKg = Number(m[1].replace(',', '.')); continue; }
+        // Peso: 15kg, 33lb, 33 lbs, 10,5 kilos, 25 libras (se guarda siempre en kg)
+        const kg = leerPesoTexto(q);
+        if (kg != null) { pesoKg = kg; continue; }
+        // Rango de tiempo: 4x15-20s (objetivo = el máximo, se empieza por el mínimo)
+        if ((m = q.match(/^(\d+)\s*x\s*(\d+)\s*(?:-|a)\s*(\d+)\s*(s|seg|segundos|min)$/))) {
+          const f = m[4] === 'min' ? 60 : 1;
+          series = Number(m[1]); segMin = Number(m[2]) * f; segundos = Number(m[3]) * f; tipo = tipo || 'tiempo'; continue;
+        }
         // 3x30s, 3 x 45 seg, 3x1min
         if ((m = q.match(/^(\d+)\s*x\s*(\d+)\s*(s|seg|segundos|min)$/))) {
           series = Number(m[1]); segundos = Number(m[2]) * (m[3] === 'min' ? 60 : 1); tipo = tipo || 'tiempo'; continue;
@@ -50,10 +58,12 @@ export function interpretar(texto) {
         // 3x10, 3x8-12
         if ((m = q.match(/^(\d+)\s*x\s*(\d+)\s*(?:-|a)\s*(\d+)$/))) { series = Number(m[1]); repsMin = Number(m[2]); repsMax = Number(m[3]); continue; }
         if ((m = q.match(/^(\d+)\s*x\s*(\d+)$/))) { series = Number(m[1]); repsMin = repsMax = Number(m[2]); continue; }
+        // Nada coincidió: avisar en vez de ignorarlo en silencio
+        if (q) res.errores.push(`Línea ${n + 1} (${nombre}): no entendí "${p}", se ignora.`);
       }
       if (!nombre) { res.errores.push(`Línea ${n + 1}: falta el nombre del ejercicio.`); continue; }
       tipo = tipo || (segundos ? 'tiempo' : 'reps');
-      res.items.push({ nombre, tipo, series: Math.min(series, 10), repsMin, repsMax, segundos, pesoKg, descansoSeg });
+      res.items.push({ nombre, tipo, series: Math.min(series, 10), repsMin, repsMax, segundos, segMin, pesoKg, descansoSeg });
       continue;
     }
     if (!res.nombre && !l.includes('|')) { res.nombre = l.replace(/^#+\s*/, ''); continue; }
@@ -84,7 +94,7 @@ export async function importar(texto) {
     if (it.pesoKg) ej.usaPeso = true;
     if (it.descansoSeg) ej.descansoSeg = it.descansoSeg;
     await guardar('ejercicios', ej);
-    items.push({ ejercicioId: ej.id, series: it.series, repsMin: it.repsMin, repsMax: it.repsMax, segundos: it.segundos, pesoKg: it.pesoKg, descansoSeg: it.descansoSeg });
+    items.push({ ejercicioId: ej.id, series: it.series, repsMin: it.repsMin, repsMax: it.repsMax, segundos: it.segundos, segMin: it.segMin, pesoKg: it.pesoKg, descansoSeg: it.descansoSeg });
   }
   const rutina = { id: nuevoId(), nombre: r.nombre, descansoSeg: r.descansoSeg, notas: r.notas.join('\n'), items, texto, creado: ahora };
   await guardar('rutinas', rutina);
@@ -111,7 +121,7 @@ export async function empezarRutina(id) {
       await guardar('series', {
         id: nuevoId(), sesionId, ejercicioId: it.ejercicioId, n: n++,
         reps: null, segundos: null, pesoKg: it.pesoKg ?? null,
-        objetivo: it.repsMin ? `${it.repsMin}${it.repsMax !== it.repsMin ? `-${it.repsMax}` : ''}` : (it.segundos ? `${it.segundos}s` : null),
+        objetivo: it.repsMin ? `${it.repsMin}${it.repsMax !== it.repsMin ? `-${it.repsMax}` : ''}` : (it.segundos ? `${it.segMin ? `${it.segMin}-` : ''}${it.segundos}s` : null),
         hecho: false, creado: new Date().toISOString(),
       });
     }
@@ -135,7 +145,7 @@ export async function vistaImportar() {
       <details class="card">
         <summary>Formato (para pedírmelo en el chat)</summary>
         <pre class="formato">${esc(EJEMPLO)}</pre>
-        <p class="muted">Cada ejercicio: nombre | reps o tiempo | series x reps (o rango 8-12, o segundos 30s) | peso opcional | descanso opcional (p. ej. "descanso 90s"). DESCANSO arriba es el general; el de cada ejercicio manda sobre él.</p>
+        <p class="muted">Cada ejercicio: nombre | reps o tiempo | series x reps (o rango 8-12, o segundos 30s) | peso opcional en lb o kg (33lb, 15kg) | descanso opcional (p. ej. "descanso 90s"). DESCANSO arriba es el general; el de cada ejercicio manda sobre él.</p>
       </details>
     </form>`;
 }
@@ -153,8 +163,8 @@ export function montarImportar(vista) {
       <div class="card">
         <h2>${esc(r.nombre)}</h2>
         ${r.descansoSeg ? `<p>Descanso: ${r.descansoSeg} s</p>` : ''}
-        ${r.items.map((i) => `<p>• ${esc(i.nombre)}: ${i.series} × ${i.tipo === 'tiempo' ? `${i.segundos ?? '?'} s` : `${i.repsMin ?? '?'}${i.repsMax && i.repsMax !== i.repsMin ? `-${i.repsMax}` : ''} reps`}${i.pesoKg ? ` · ${i.pesoKg} kg` : ''}${i.descansoSeg ? ` · descanso ${i.descansoSeg} s` : ''}</p>`).join('')}
-        ${r.errores.length ? `<p class="error">${r.errores.map(esc).join('<br>')}</p>` : ''}
+        ${r.items.map((i) => `<p>• ${esc(i.nombre)}: ${i.series} × ${i.tipo === 'tiempo' ? `${i.segMin ? `${i.segMin}-` : ''}${i.segundos ?? '?'} s` : `${i.repsMin ?? '?'}${i.repsMax && i.repsMax !== i.repsMin ? `-${i.repsMax}` : ''} reps`}${i.pesoKg ? ` · ${fmtPeso(i.pesoKg)}` : ''}${i.descansoSeg ? ` · descanso ${i.descansoSeg} s` : ''}</p>`).join('')}
+        ${r.errores.length ? `<p class="error">Revisa: <br>${r.errores.map(esc).join('<br>')}</p>` : ''}
       </div>`;
   };
   ta.addEventListener('input', mostrarPrevia);

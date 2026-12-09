@@ -4,6 +4,7 @@ import { obtener, guardar, borrar, todos, porIndice, nuevoId, getAjuste, setAjus
 import { esc, pantallaEncendida, avisoEntrenoEnCurso, quitarAvisoEntreno } from './util.js';
 import { listarEjercicios } from './ejercicios.js';
 import { avisoFin, avisoCorto, desbloquearAudio } from './sonido.js';
+import { aUnidad, aKg, fmtPeso, uPeso } from './unidades.js';
 
 const DESCANSOS = [15, 30, 45, 60, 75, 90, 120, 150, 180, 240, 300];
 
@@ -38,7 +39,7 @@ function resumenSeries(series, ej) {
   if (!series.length) return '';
   return series.map((s) => {
     const base = ej?.tipo === 'tiempo' ? `${s.segundos ?? 0} s` : `${s.reps ?? 0}`;
-    return s.pesoKg ? `${base} × ${s.pesoKg} kg` : base;
+    return s.pesoKg ? `${base} × ${fmtPeso(s.pesoKg)}` : base;
   }).join(' · ');
 }
 
@@ -135,7 +136,7 @@ export async function entrenoTexto(id) {
     l.push(`${i + 1}. ${ej.nombre} (${tiempo ? 'tiempo' : 'reps'}${obj})`);
     suyas.forEach((s, k) => {
       const valor = tiempo ? `${s.segundos ?? 0} s` : `${s.reps ?? 0} reps`;
-      const extra = [s.pesoKg ? `${s.pesoKg} kg` : '', s.fallo ? 'al fallo' : '', s.hecho ? '' : 'sin marcar', s.nota || ''].filter(Boolean);
+      const extra = [s.pesoKg ? fmtPeso(s.pesoKg) : '', s.fallo ? 'al fallo' : '', s.hecho ? '' : 'sin marcar', s.nota || ''].filter(Boolean);
       l.push(`   S${k + 1}: ${valor}${extra.length ? ` · ${extra.join(' · ')}` : ''}`);
     });
     const nota = ses.notasEj?.[ejId];
@@ -234,12 +235,12 @@ export async function vistaSesion(id) {
 
     const filas = suyas.map((s, i) => {
       const ant = prev?.lista[i];
-      const antTxt = ant ? `Anterior: ${tiempo ? `${ant.segundos ?? 0} s` : (ant.reps ?? 0)}${ant.pesoKg ? ` × ${ant.pesoKg} kg` : ''}${ant.fallo ? ' · fallo' : ''}` : '';
+      const antTxt = ant ? `Anterior: ${tiempo ? `${ant.segundos ?? 0} s` : (ant.reps ?? 0)}${ant.pesoKg ? ` × ${fmtPeso(ant.pesoKg)}` : ''}${ant.fallo ? ' · fallo' : ''}` : '';
       return `
       <div class="serie-bloque ${s.fallo ? 'fallo' : ''}" data-serie="${s.id}">
         <div class="serie ${s.hecho ? 'hecho' : ''}">
           <span class="n">${i + 1}</span>
-          ${conPeso ? `<input inputmode="decimal" data-campo="pesoKg" value="${s.pesoKg ?? ''}" placeholder="${ant?.pesoKg ?? 'kg'}" aria-label="Peso en kg">` : '<span></span>'}
+          ${conPeso ? `<input inputmode="decimal" data-campo="pesoKg" value="${aUnidad(s.pesoKg) ?? ''}" placeholder="${aUnidad(ant?.pesoKg) ?? uPeso()}" aria-label="Peso en ${uPeso()}">` : '<span></span>'}
           <div class="valor">
             <input inputmode="numeric" data-campo="${tiempo ? 'segundos' : 'reps'}" value="${(tiempo ? s.segundos : s.reps) ?? ''}" placeholder="${esc(s.objetivo || (tiempo ? 'seg' : 'reps'))}" aria-label="${tiempo ? 'Segundos' : 'Repeticiones'}">
             ${tiempo ? `<button class="mini" data-accion="crono" aria-label="Cronómetro">${I('reloj')}</button>` : ''}
@@ -274,7 +275,7 @@ export async function vistaSesion(id) {
           </label>
         </div>
         <div class="serie cabecera">
-          <span>Serie</span><span>${conPeso ? 'Kg' : ''}</span><span>${tiempo ? 'Segundos' : 'Reps'}</span><span></span>
+          <span>Serie</span><span>${conPeso ? (uPeso() === 'lb' ? 'Lb' : 'Kg') : ''}</span><span>${tiempo ? 'Segundos' : 'Reps'}</span><span></span>
         </div>
         ${filas}
         <button class="btn btn-bloque" data-accion="agregar-serie">+ Serie</button>
@@ -397,7 +398,7 @@ export function montarSesion(vista, id, recargar) {
     if (fila && t.dataset.campo) {
       const s = await obtener('series', fila.dataset.serie);
       if (!s) return;
-      s[t.dataset.campo] = num(t.value);
+      s[t.dataset.campo] = valorCampo(t, s);
       await guardar('series', s);
       return;
     }
@@ -561,9 +562,15 @@ export function montarSesion(vista, id, recargar) {
   };
 }
 
+// El peso se escribe en lb (o kg) pero se guarda en kg
+function valorCampo(inp, s) {
+  const v = num(inp.value);
+  return inp.dataset.campo === 'pesoKg' ? aKg(v, s.pesoKg) : v;
+}
+
 // Toma los valores escritos en la fila (por si el guardado de 'change' aún no terminó)
 function leerFila(fila, s) {
-  fila.querySelectorAll('input[data-campo]').forEach((inp) => { s[inp.dataset.campo] = num(inp.value); });
+  fila.querySelectorAll('input[data-campo]').forEach((inp) => { s[inp.dataset.campo] = valorCampo(inp, s); });
 }
 
 async function pararCrono(fila, s) {

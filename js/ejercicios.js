@@ -1,6 +1,7 @@
 import { todos, obtener, guardar, nuevoId, porIndice } from './db.js';
 import { I } from './iconos.js';
 import { esc } from './util.js';
+import { uPeso } from './unidades.js';
 
 export const TIPOS = {
   reps: 'Series y repeticiones',
@@ -27,7 +28,7 @@ export async function vistaLista() {
     <a class="card item" href="#ejercicios/editar/${e.id}">
       <div class="fila">
         <h2>${esc(e.nombre)}</h2>
-        <span class="pill">${e.tipo === 'tiempo' ? `${I('reloj')} tiempo` : `${I('repetir')} reps`}${e.usaPeso ? ' · kg' : ''}</span>
+        <span class="pill">${e.tipo === 'tiempo' ? `${I('reloj')} tiempo` : `${I('repetir')} reps`}${e.usaPeso ? ` · ${uPeso()}` : ''}</span>
       </div>
       ${e.notas ? `<p>${esc(e.notas)}</p>` : ''}
     </a>`).join('');
@@ -78,7 +79,7 @@ export async function vistaFormulario(id) {
       <p class="muted" style="margin:-8px 0 0">Los objetivos sirven para las sugerencias de progresión. Si no los pones, uso 8-12 reps.</p>
 
       <label class="opcion">
-        <input type="checkbox" name="usaPeso" ${v.usaPeso ? 'checked' : ''}> Registrar peso (kg)
+        <input type="checkbox" name="usaPeso" ${v.usaPeso ? 'checked' : ''}> Registrar peso (${uPeso()})
       </label>
 
       <label>Notas (opcional)

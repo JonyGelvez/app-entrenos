@@ -19,13 +19,21 @@ Es una PWA (app web instalable): HTML, CSS y JavaScript sin dependencias. Los da
 ```
 RUTINA: Full body A
 DESCANSO: 90s
-- Sentadillas | reps | 3x10-15 | 7kg | descanso 120s
+- Sentadillas | reps | 3x10-15 | 15lb | descanso 120s
 - Flexiones | reps | 3x8-12
+- Remo con botella | reps | 3x10-12 | 7kg
 - Plancha | tiempo | 3x30s | descanso 45s
+- Vacío abdominal sentado | tiempo | 4x15-20s
 NOTA: Bajar en 3 segundos en sentadillas
 ```
 
-Cada ejercicio: `nombre | reps o tiempo | series x reps (rango 8-12 o segundos 30s) | peso opcional | descanso opcional`. `DESCANSO:` arriba es el general; el de cada ejercicio manda sobre él.
+Cada ejercicio: `nombre | reps o tiempo | series x reps (rango 8-12, segundos 30s o rango 15-20s) | peso opcional | descanso opcional`. `DESCANSO:` arriba es el general; el de cada ejercicio manda sobre él.
+
+El peso puede ir en libras o kilos: `33lb`, `33 lbs`, `25 libras`, `15kg`, `10,5 kilos`. Si una parte de la línea no se entiende, la vista previa lo avisa en vez de ignorarla.
+
+## Unidad de peso
+
+La base de datos guarda siempre kilos (`pesoKg`). En Ajustes → Unidad de peso eliges cómo verlos y escribirlos (libras por defecto). La conversión está en `js/unidades.js`.
 
 ## Probar en el computador
 
