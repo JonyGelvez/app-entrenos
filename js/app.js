@@ -8,8 +8,9 @@ import * as Guiadas from './guiadas.js';
 import * as Progreso from './progreso.js';
 import * as Exportar from './exportar.js';
 import { desbloquearAudio } from './sonido.js';
+import { cargarUnidad, cambiarUnidad, uPeso } from './unidades.js';
 
-export const APP_VERSION = '1.3.2';
+export const APP_VERSION = '1.4.0';
 
 let vista = document.getElementById('vista');
 const titulo = document.getElementById('titulo');
@@ -64,7 +65,16 @@ const vistas = {
     const ultimo = await getAjuste('ultimoRespaldo');
     const diasDesde = ultimo ? Math.floor((Date.now() - new Date(ultimo)) / 864e5) : null;
 
+    const u = uPeso();
     const html = `
+      <section class="card">
+        <h2>Unidad de peso</h2>
+        <div class="fila" style="gap:8px;margin-top:8px">
+          <button class="btn ${u === 'lb' ? 'btn-primario' : ''}" data-accion="unidad" data-unidad="lb" style="flex:1">Libras (lb)</button>
+          <button class="btn ${u === 'kg' ? 'btn-primario' : ''}" data-accion="unidad" data-unidad="kg" style="flex:1">Kilos (kg)</button>
+        </div>
+        <p class="muted" style="margin-top:8px">Cambia cómo se ven y se escriben los pesos. Lo ya registrado se convierte solo.</p>
+      </section>
       <section class="card">
         <h2>Respaldo en Google Drive</h2>
         <p>Guarda una copia completa. En el menú que aparece, elige <b>Drive</b> y la carpeta que quieras.</p>
@@ -241,7 +251,10 @@ function montarAjustes(v, recargar) {
     const b = ev.target.closest('[data-accion]');
     if (!b) return;
     try {
-      if (b.dataset.accion === 'respaldar') {
+      if (b.dataset.accion === 'unidad') {
+        await cambiarUnidad(b.dataset.unidad);
+        recargar();
+      } else if (b.dataset.accion === 'respaldar') {
         const r = await Exportar.respaldar();
         if (r !== 'cancelado') {
           avisoAjustes = r === 'compartido' ? 'Respaldo enviado. Si elegiste Drive, ya está guardado allí.' : 'Respaldo descargado en tu carpeta de Descargas. Súbelo a Drive para tenerlo seguro.';
@@ -264,6 +277,7 @@ function montarAjustes(v, recargar) {
     if (!f) return;
     try {
       avisoAjustes = await Exportar.restaurar(f);
+      await cargarUnidad(); // el respaldo trae su propia unidad
       recargar();
     } catch (e) {
       estado(e.message);
@@ -340,6 +354,7 @@ function registrarSW() {
 
 async function iniciar() {
   await abrirDB();
+  await cargarUnidad();
   if (!(await getAjuste('primerUso'))) {
     await setAjuste('primerUso', new Date().toISOString());
     pedirPersistencia();

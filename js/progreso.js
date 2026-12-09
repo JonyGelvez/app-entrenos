@@ -10,6 +10,7 @@ import { I } from './iconos.js';
 // - Con carga fija (botella o peso corporal): +1 serie, tempo más lento o variante más difícil.
 // - Por tiempo: todas las series en el objetivo 2 sesiones seguidas -> subir ~10 % (mín. 5 s).
 import { todos, obtener } from './db.js';
+import { aUnidad, fmtPeso, uPeso } from './unidades.js';
 import { esc } from './util.js';
 import { fechaLarga, mmss } from './sesion.js';
 
@@ -107,8 +108,10 @@ export function sugerencia(ej, hist) {
   if (alTope(ult) && pen && alTope(pen) && mismoPeso) {
     const opciones = [];
     if (ej.usaPeso && ult.maxKg) {
-      const sube = Math.max(0.5, Math.round(ult.maxKg * 0.05 * 2) / 2);
-      opciones.push(`subir peso un 2-10 % (≈ +${sube} kg) y volver a ${rMin} reps`);
+      // ~5 % del peso actual, redondeado a pasos de 1 lb o 0,5 kg
+      const paso = uPeso() === 'lb' ? 1 : 0.5;
+      const sube = Math.max(paso, Math.round((aUnidad(ult.maxKg) * 0.05) / paso) * paso);
+      opciones.push(`subir peso un 2-10 % (≈ +${sube} ${uPeso()}) y volver a ${rMin} reps`);
     }
     if (ult.series.length < 5) opciones.push(`añadir 1 serie (${ult.series.length + 1} en total)`);
     opciones.push('bajar en 3 segundos (tempo lento)');
@@ -202,7 +205,7 @@ export async function vistaProgreso() {
           <h2>${esc(x.ej.nombre)}</h2>
           <span class="pill nivel-${x.sug.nivel}">${ETIQUETA[x.sug.nivel]}</span>
         </div>
-        <p><b>${esc(x.sug.titulo)}</b> · récord ${x.ej.tipo === 'tiempo' ? `${x.rec.maxSeg} s` : `${x.rec.maxReps} reps`}${x.rec.maxKg ? ` · ${x.rec.maxKg} kg` : ''}${x.rec.nuevos.length ? ` · ${I('trofeo')} récord` : ''}</p>
+        <p><b>${esc(x.sug.titulo)}</b> · récord ${x.ej.tipo === 'tiempo' ? `${x.rec.maxSeg} s` : `${x.rec.maxReps} reps`}${x.rec.maxKg ? ` · ${fmtPeso(x.rec.maxKg)}` : ''}${x.rec.nuevos.length ? ` · ${I('trofeo')} récord` : ''}</p>
       </a>`).join('') || '<p class="muted">Cuando termines entrenos verás aquí tu progreso por ejercicio.</p>'}
 
     <h3 class="seccion">Vacío y Kegel</h3>
@@ -231,8 +234,8 @@ export async function vistaEjercicio(id) {
 
   const principal = conRecords(hist.map((h) => ({ x: h.fecha, y: tiempo ? h.maxSeg : h.maxReps })));
   const total = conRecords(hist.map((h) => ({ x: h.fecha, y: tiempo ? h.totalSeg : h.totalReps })));
-  const volumen = conRecords(hist.filter((h) => h.volumen).map((h) => ({ x: h.fecha, y: Math.round(h.volumen) })));
-  const peso = conRecords(hist.filter((h) => h.maxKg).map((h) => ({ x: h.fecha, y: h.maxKg })));
+  const volumen = conRecords(hist.filter((h) => h.volumen).map((h) => ({ x: h.fecha, y: Math.round(aUnidad(h.volumen)) })));
+  const peso = conRecords(hist.filter((h) => h.maxKg).map((h) => ({ x: h.fecha, y: aUnidad(h.maxKg) })));
 
   return `
     <div class="card sugerencia nivel-${sug.nivel}">
@@ -246,21 +249,21 @@ export async function vistaEjercicio(id) {
         ? `<div class="card stat"><span class="num">${rec.maxSeg}</span><span class="muted">mejor serie (s)</span></div>`
         : `<div class="card stat"><span class="num">${rec.maxReps}</span><span class="muted">máx. reps</span></div>
            <div class="card stat"><span class="num">${rec.maxTotalReps}</span><span class="muted">reps en un día</span></div>`}
-      ${rec.maxKg ? `<div class="card stat"><span class="num">${rec.maxKg}</span><span class="muted">máx. kg</span></div>` : ''}
-      ${rec.maxVolumen ? `<div class="card stat"><span class="num">${Math.round(rec.maxVolumen)}</span><span class="muted">volumen (kg×reps)</span></div>` : ''}
+      ${rec.maxKg ? `<div class="card stat"><span class="num">${aUnidad(rec.maxKg)}</span><span class="muted">máx. ${uPeso()}</span></div>` : ''}
+      ${rec.maxVolumen ? `<div class="card stat"><span class="num">${Math.round(aUnidad(rec.maxVolumen))}</span><span class="muted">volumen (${uPeso()}×reps)</span></div>` : ''}
     </div>
     ${rec.nuevos.length ? `<p class="centrado record">${I('trofeo')} Nuevo récord en el último entreno: ${esc(rec.nuevos.join(', '))}</p>` : ''}
 
     <section class="card"><h2>${tiempo ? 'Mejor serie (segundos)' : 'Máximo de reps en una serie'}</h2>${grafico(principal, { unidad: tiempo ? ' s' : ' reps', etiqueta: 'Mejor serie por entreno' })}</section>
     <section class="card"><h2>${tiempo ? 'Segundos totales' : 'Reps totales'} por entreno</h2>${grafico(total, { unidad: tiempo ? ' s' : ' reps', etiqueta: 'Total por entreno' })}</section>
-    ${peso.length ? `<section class="card"><h2>Peso (kg)</h2>${grafico(peso, { unidad: ' kg', etiqueta: 'Peso máximo' })}</section>` : ''}
-    ${volumen.length ? `<section class="card"><h2>Volumen (kg × reps)</h2>${grafico(volumen, { etiqueta: 'Volumen' })}</section>` : ''}
+    ${peso.length ? `<section class="card"><h2>Peso (${uPeso()})</h2>${grafico(peso, { unidad: ` ${uPeso()}`, etiqueta: 'Peso máximo' })}</section>` : ''}
+    ${volumen.length ? `<section class="card"><h2>Volumen (${uPeso()} × reps)</h2>${grafico(volumen, { etiqueta: 'Volumen' })}</section>` : ''}
 
     <h3 class="seccion">Entrenos</h3>
     ${[...hist].reverse().map((h) => `
       <a class="card item compacta" href="#sesion/${h.sesionId}">
         <div class="fila"><span>${esc(fechaLarga(h.fecha))}</span></div>
-        <p>${h.series.map((s) => `${tiempo ? `${s.segundos ?? 0} s` : (s.reps ?? 0)}${s.pesoKg ? `×${s.pesoKg}kg` : ''}`).join(' · ')}</p>
+        <p>${h.series.map((s) => `${tiempo ? `${s.segundos ?? 0} s` : (s.reps ?? 0)}${s.pesoKg ? `×${fmtPeso(s.pesoKg, '')}` : ''}`).join(' · ')}</p>
       </a>`).join('') || '<p class="muted">Sin entrenos con este ejercicio.</p>'}
     <a class="btn btn-bloque" href="#ejercicios/editar/${ej.id}" style="margin-top:8px">Editar ejercicio y objetivos</a>`;
 }
@@ -284,9 +287,9 @@ export async function resumenTexto(diasAtras = 28) {
     const objetivo = tiempo ? (ej.objetivoSeg ? ` | objetivo ${ej.objetivoSeg}s` : '') : ` | objetivo ${ej.repsMin || REPS_MIN_DEF}-${ej.repsMax || REPS_MAX_DEF}`;
     l.push(`• ${ej.nombre} (${tiempo ? 'tiempo' : 'reps'}${objetivo})`);
     for (const h of rec.slice(-4)) {
-      l.push(`  ${fechaCorta(h.fecha)}: ${h.series.map((x) => `${tiempo ? `${x.segundos ?? 0}s` : (x.reps ?? 0)}${x.pesoKg ? `x${x.pesoKg}kg` : ''}`).join(', ')}`);
+      l.push(`  ${fechaCorta(h.fecha)}: ${h.series.map((x) => `${tiempo ? `${x.segundos ?? 0}s` : (x.reps ?? 0)}${x.pesoKg ? `x${fmtPeso(x.pesoKg, '')}` : ''}`).join(', ')}`);
     }
-    l.push(`  Récord: ${tiempo ? `${r.maxSeg}s` : `${r.maxReps} reps`}${r.maxKg ? `, ${r.maxKg} kg` : ''}. App sugiere: ${s.titulo}.`);
+    l.push(`  Récord: ${tiempo ? `${r.maxSeg}s` : `${r.maxReps} reps`}${r.maxKg ? `, ${fmtPeso(r.maxKg)}` : ''}. App sugiere: ${s.titulo}.`);
   }
   const vac = guiadas.filter((g) => g.tipo === 'vacio' && new Date(g.inicio) >= desde).sort((a, b) => a.inicio.localeCompare(b.inicio));
   if (vac.length) {
