@@ -1,0 +1,98 @@
+# Construye el APK de Android con Capacitor y lo publica como "Release" en GitHub.
+# - En cada cambio a main: compila, firma y publica la versión (ej. v1.5.0) con el APK adjunto.
+# - En un pull request: solo compila para comprobar que no se rompió nada.
+# La PWA de GitHub Pages no depende de esto: sigue publicándose sola desde la raíz del repo.
+name: APK Android
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ['**.md', '**.png']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: apk-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+
+      - name: Versión de la app
+        id: version
+        run: |
+          VERSION=$(node -p "require('./package.json').version")
+          # La versión debe ser la misma en package.json, js/app.js y sw.js
+          grep -q "APP_VERSION = '$VERSION'" js/app.js || { echo "::error::APP_VERSION de js/app.js no es $VERSION"; exit 1; }
+          grep -q "VERSION = '$VERSION'" sw.js || { echo "::error::VERSION de sw.js no es $VERSION"; exit 1; }
+          # versionCode de Android: 1.5.0 -> 10500 (siempre sube con la versión)
+          CODE=$(node -p "'$VERSION'.split('.').reduce((a, n) => a * 100 + Number(n), 0)")
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "code=$CODE" >> "$GITHUB_OUTPUT"
+
+      - name: Copiar la app web al proyecto Android
+        run: |
+          npm ci
+          npm run sync
+
+      - name: Preparar la firma
+        env:
+          FIRMA_KEYSTORE: ${{ secrets.FIRMA_KEYSTORE }}
+        run: |
+          if [ -n "$FIRMA_KEYSTORE" ]; then
+            echo "$FIRMA_KEYSTORE" | base64 -d > "$RUNNER_TEMP/firma.jks"
+            echo "FIRMA_ARCHIVO=$RUNNER_TEMP/firma.jks" >> "$GITHUB_ENV"
+          elif [ "${{ github.event_name }}" != "pull_request" ]; then
+            echo "::error::Falta el secret FIRMA_KEYSTORE: sin firma, el celular no instala el APK."
+            exit 1
+          else
+            echo "::warning::Sin firma: este APK solo sirve para comprobar que compila."
+          fi
+
+      - name: Compilar APK
+        working-directory: android
+        env:
+          FIRMA_CLAVE: ${{ secrets.FIRMA_CLAVE }}
+          FIRMA_ALIAS: entrenos
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleRelease --no-daemon -PversionCode=${{ steps.version.outputs.code }} -PversionName=${{ steps.version.outputs.version }}
+          APK=$(ls app/build/outputs/apk/release/*.apk | head -1)
+          mv "$APK" "$GITHUB_WORKSPACE/mis-entrenos-v${{ steps.version.outputs.version }}.apk"
+
+      - name: Guardar el APK en esta ejecución
+        uses: actions/upload-artifact@v4
+        with:
+          name: mis-entrenos-v${{ steps.version.outputs.version }}
+          path: mis-entrenos-v*.apk
+
+      - name: Publicar la versión (Release)
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG=v${{ steps.version.outputs.version }}
+          APK=mis-entrenos-$TAG.apk
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            # Misma versión: reemplaza el APK adjunto
+            gh release upload "$TAG" "$APK" --clobber
+          else
+            gh release create "$TAG" "$APK" --title "Mis Entrenos $TAG" --notes "Descarga el archivo .apk desde el celular y ábrelo para instalarlo encima de la versión anterior. Tus datos se conservan."
+          fi

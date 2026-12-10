@@ -1,6 +1,7 @@
 // Exportar a CSV, respaldo completo (JSON) y restauración.
 import { todos, getAjuste, setAjuste, reemplazarTodo, ALMACENES } from './db.js';
 import { aUnidad, uPeso } from './unidades.js';
+import { esNativo, Archivos, Compartir } from './nativo.js';
 
 const hoy = () => new Date().toISOString().slice(0, 10);
 
@@ -59,6 +60,17 @@ export async function generarRespaldo() {
 
 // Comparte el archivo (Android muestra Drive, WhatsApp, etc.) o lo descarga.
 export async function entregarArchivo(nombre, contenido, tipo) {
+  if (esNativo) {
+    // En el APK: se guarda en la caché de la app y se abre el menú de compartir de Android (Drive, WhatsApp...)
+    const { uri } = await Archivos().writeFile({ path: nombre, data: contenido, directory: 'CACHE', encoding: 'utf8' });
+    try {
+      await Compartir().share({ title: nombre, files: [uri], dialogTitle: 'Guardar o enviar' });
+      return 'compartido';
+    } catch (e) {
+      if (/cancel/i.test(e?.message || '')) return 'cancelado';
+      throw e;
+    }
+  }
   const archivo = new File([contenido], nombre, { type: tipo });
   if (navigator.canShare?.({ files: [archivo] })) {
     try {

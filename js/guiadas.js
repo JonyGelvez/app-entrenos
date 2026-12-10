@@ -4,8 +4,13 @@ import { guardar, todos, nuevoId, getAjuste, setAjuste } from './db.js';
 import { esc, pantallaEncendida } from './util.js';
 import { pitido, vibrar, desbloquearAudio } from './sonido.js';
 import { mmss, fechaLarga } from './sesion.js';
+import { programar as programarRecordatorios } from './recordatorios.js';
 
 export const CONFIG_VACIO = { reps: 5, objetivoSeg: 20, descansoSeg: 30 };
+// Rutina express (para los días sin tiempo): tu Kegel de siempre y luego 3 vacíos.
+const VACIOS_EXPRESS = 3;
+const pasoExpress = (n, texto) => `<p class="pill paso-express">Rutina express · paso ${n} de 2: ${texto}</p>`;
+
 // Valores iniciales basados en guías del NHS/NICE (ver plan). Todo es ajustable.
 export const CONFIG_KEGEL = {
   modo: 'ambas',               // 'largas' | 'cortas' | 'ambas'
@@ -75,8 +80,10 @@ function minigrafico(valores, etiqueta) {
 
 // =================== VACÍO ABDOMINAL ===================
 
-export async function vistaVacio() {
+export async function vistaVacio(modo) {
+  const express = modo === 'express';
   const c = await config('configVacio', CONFIG_VACIO);
+  if (express) c.reps = VACIOS_EXPRESS;
   const hist = await historial('vacio');
   const ult = hist.slice(0, 8);
   const mejores = hist.slice(0, 20).reverse().map((g) => Math.max(0, ...g.reps));
@@ -84,6 +91,7 @@ export async function vistaVacio() {
 
   return `
     <div class="guiada" data-guiada="vacio">
+      ${express ? pasoExpress(2, `${VACIOS_EXPRESS} vacíos abdominales`) : ''}
       <div class="reloj" data-reloj>
         <div class="fase" data-fase>Listo</div>
         <div class="grande" data-tiempo>0</div>
@@ -93,7 +101,7 @@ export async function vistaVacio() {
       <button class="btn btn-primario btn-bloque btn-xl" data-accion="principal">${I('play')} Empezar</button>
       <button class="btn btn-bloque" data-accion="terminar" hidden style="margin-top:8px">Terminar y guardar</button>
 
-      <form class="card ajustes-guiada" data-config>
+      <form class="card ajustes-guiada" data-config ${express ? 'hidden' : ''}>
         <h2>Ajustes</h2>
         ${campoNum('reps', 'Repeticiones', c.reps, 'reps', 1, 30)}
         ${campoNum('objetivoSeg', 'Objetivo por rep', c.objetivoSeg, 's', 1, 180)}
@@ -111,7 +119,8 @@ export async function vistaVacio() {
     </div>`;
 }
 
-export function montarVacio(vista, recargar) {
+export function montarVacio(vista, recargar, modo) {
+  const express = modo === 'express';
   const raiz = vista.querySelector('[data-guiada=vacio]');
   const form = raiz.querySelector('[data-config]');
   enlazarPasos(form);
@@ -170,7 +179,10 @@ export function montarVacio(vista, recargar) {
     }
     SON.fin();
     pantallaEncendida('vacio', false);
-    recargar();
+    if (express) {
+      sessionStorage.setItem('expressHecho', '1');
+      location.hash = 'entrenar';
+    } else recargar();
   };
 
   const tic = () => {
@@ -195,7 +207,7 @@ export function montarVacio(vista, recargar) {
     desbloquearAudio();
     if (estado === 'listo') {
       c = leerConfig(form, CONFIG_VACIO);
-      await setAjuste('configVacio', c);
+      if (!express) await setAjuste('configVacio', c); // la express no cambia tus ajustes
       form.hidden = true;
       btnFin.hidden = false;
       inicio = new Date().toISOString();
@@ -240,7 +252,8 @@ function planKegel(c) {
   return fases;
 }
 
-export async function vistaKegel() {
+export async function vistaKegel(modo) {
+  const express = modo === 'express';
   const c = await config('configKegel', CONFIG_KEGEL);
   const hist = await historial('kegel');
   const hoy = new Date().toDateString();
@@ -250,6 +263,7 @@ export async function vistaKegel() {
   const modos = { ambas: 'Largas y cortas', largas: 'Solo largas', cortas: 'Solo cortas' };
   return `
     <div class="guiada" data-guiada="kegel">
+      ${express ? pasoExpress(1, 'Kegel') : ''}
       <div class="reloj" data-reloj>
         <div class="fase" data-fase>Listo</div>
         <div class="grande" data-tiempo>–</div>
@@ -259,7 +273,7 @@ export async function vistaKegel() {
       <button class="btn btn-primario btn-bloque btn-xl" data-accion="principal">${I('play')} Empezar</button>
       <button class="btn btn-bloque" data-accion="terminar" hidden style="margin-top:8px">Terminar y guardar</button>
 
-      <form class="card ajustes-guiada" data-config>
+      <form class="card ajustes-guiada" data-config ${express ? 'hidden' : ''}>
         <h2>Ajustes</h2>
         <fieldset class="modos">
           ${Object.entries(modos).map(([k, t]) => `<label class="opcion"><input type="radio" name="modo" value="${k}" ${c.modo === k ? 'checked' : ''}> ${t}</label>`).join('')}
@@ -286,7 +300,8 @@ export async function vistaKegel() {
     </div>`;
 }
 
-export function montarKegel(vista, recargar) {
+export function montarKegel(vista, recargar, modo) {
+  const express = modo === 'express';
   const raiz = vista.querySelector('[data-guiada=kegel]');
   const form = raiz.querySelector('[data-config]');
   enlazarPasos(form);
@@ -329,17 +344,21 @@ export function montarKegel(vista, recargar) {
     pantallaEncendida('kegel', false);
     if (!guardado && (hechas.largas || hechas.cortas)) {
       guardado = true;
-      await guardar('guiadas', { id: nuevoId(), tipo: 'kegel', inicio, fin: new Date().toISOString(), config: c, completadas: { ...hechas }, completo: !!completo });
+      await guardar('guiadas', { id: nuevoId(), tipo: 'kegel', inicio, fin: new Date().toISOString(), config: c, completadas: { ...hechas }, completo: !!completo, ...(express ? { express: true } : {}) });
+      // Si ya cumpliste hoy, los recordatorios de hoy se cancelan
+      programarRecordatorios();
     }
     SON.fin();
-    recargar();
+    // En la rutina express, al terminar el Kegel sigue el vacío
+    if (express && completo) location.hash = 'vacio/express';
+    else recargar();
   };
 
   btn.addEventListener('click', async () => {
     desbloquearAudio();
     if (!timer && i === -1) {
       c = leerConfig(form, CONFIG_KEGEL);
-      await setAjuste('configKegel', c);
+      if (!express) await setAjuste('configKegel', c);
       fases = planKegel(c);
       total = fases.reduce((a, f) => a + f.seg, 0);
       form.hidden = true;
