@@ -368,3 +368,14 @@ svg.i { width: 1.15em; height: 1.15em; fill: none; stroke: currentColor; stroke-
 .record svg.i { color: var(--accent); }
 .chip.borrar { color: var(--muted); }
 .chip.borrar[data-confirmar=si] { border-color: var(--danger); color: var(--danger); }
+
+/* Recordatorios: horas y racha */
+.horas-rec { display: flex; gap: 8px; margin-top: 10px; }
+.horas-rec input[type=time] {
+  flex: 1; min-width: 0; padding: 10px 6px; font: inherit; font-size: 15px; text-align: center;
+  background: transparent; color: var(--text); border: 1px solid var(--line-2); border-radius: 12px;
+}
+.horas-rec input[type=time]:focus { outline: none; border-color: var(--accent); }
+.racha .pill { color: var(--accent); }
+.paso-express { display: inline-block; margin: 0 0 12px; color: var(--accent); }
+.horas-rec input[type=time]::-webkit-calendar-picker-indicator { display: none; }

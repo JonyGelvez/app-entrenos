@@ -9,8 +9,10 @@ import * as Progreso from './progreso.js';
 import * as Exportar from './exportar.js';
 import { desbloquearAudio } from './sonido.js';
 import { cargarUnidad, cambiarUnidad, uPeso } from './unidades.js';
+import * as Recordatorios from './recordatorios.js';
+import { esNativo, REPO } from './nativo.js';
 
-export const APP_VERSION = '1.4.0';
+export const APP_VERSION = '1.5.0';
 
 let vista = document.getElementById('vista');
 const titulo = document.getElementById('titulo');
@@ -20,7 +22,7 @@ const titulo = document.getElementById('titulo');
 
 const vistas = {
   async entrenar() {
-    return { html: await Sesion.vistaInicio(), montar: montarEntrenar };
+    return { html: (await Recordatorios.tarjetaInicio()) + (await Sesion.vistaInicio()), montar: montarEntrenar };
   },
 
   async sesion(id) {
@@ -32,12 +34,19 @@ const vistas = {
     return { html: await Rutinas.vistaImportar(), titulo: 'Importar rutina', tab: 'entrenar', montar: Rutinas.montarImportar };
   },
 
-  async vacio() {
-    return { html: await Guiadas.vistaVacio(), titulo: 'Vacío abdominal', tab: 'entrenar', montar: Guiadas.montarVacio };
+  async vacio(modo) {
+    return { html: await Guiadas.vistaVacio(modo), titulo: modo === 'express' ? 'Rutina express' : 'Vacío abdominal', tab: 'entrenar',
+      montar: (v, recargar) => Guiadas.montarVacio(v, recargar, modo) };
   },
 
   async kegel() {
     return { html: await Guiadas.vistaKegel(), titulo: 'Kegel', tab: 'entrenar', montar: Guiadas.montarKegel };
+  },
+
+  // Rutina express de ~5 min: Kegel y después 3 vacíos (la abren los recordatorios)
+  async express() {
+    return { html: await Guiadas.vistaKegel('express'), titulo: 'Rutina express', tab: 'entrenar',
+      montar: (v, recargar) => Guiadas.montarKegel(v, recargar, 'express') };
   },
 
   async ejercicios(accion, id) {
@@ -60,13 +69,15 @@ const vistas = {
     const usadoKB = est ? Math.round((est.usage || 0) / 1024) : '?';
     const conteos = await Promise.all(['sesiones', 'ejercicios', 'rutinas', 'guiadas'].map(async (a) => [a, await contar(a)]));
     const c = Object.fromEntries(conteos);
-    const instalada = window.matchMedia('(display-mode: standalone)').matches;
+    const instalada = esNativo ? 'app Android (APK)' : window.matchMedia('(display-mode: standalone)').matches ? 'instalada' : 'en el navegador';
+    const tarjetaRec = await Recordatorios.tarjetaAjustes();
     const primeraVez = await getAjuste('primerUso');
     const ultimo = await getAjuste('ultimoRespaldo');
     const diasDesde = ultimo ? Math.floor((Date.now() - new Date(ultimo)) / 864e5) : null;
 
     const u = uPeso();
     const html = `
+      ${tarjetaRec}
       <section class="card">
         <h2>Unidad de peso</h2>
         <div class="fila" style="gap:8px;margin-top:8px">
@@ -101,9 +112,9 @@ const vistas = {
       </section>
       <section class="card">
         <h2>Acerca de</h2>
-        <p>Versión ${APP_VERSION} · ${instalada ? 'instalada' : 'en el navegador'}</p>
+        <p>Versión ${APP_VERSION} · ${instalada}</p>
         <button class="btn btn-bloque" data-accion="forzar-actualizacion" style="margin-top:12px">${I('actualizar')} Buscar actualización</button>
-        <p class="muted" style="margin-top:6px">Descarga la última versión de la app. Tus datos no se tocan.</p>
+        <p class="muted" style="margin-top:6px">${esNativo ? 'Si hay un APK nuevo, lo descargas e instalas encima. Tus datos no se tocan.' : 'Descarga la última versión de la app. Tus datos no se tocan.'}</p>
         ${primeraVez ? `<p class="muted">Usándola desde ${new Date(primeraVez).toLocaleDateString('es')}</p>` : ''}
       </section>`;
     avisoAjustes = '';
@@ -242,6 +253,7 @@ function montarProgreso(v) {
 }
 
 function montarAjustes(v, recargar) {
+  Recordatorios.montarAjustes(v, recargar);
   const estado = (msg) => {
     const p = v.querySelector('[data-estado]');
     p.textContent = msg;
@@ -261,6 +273,13 @@ function montarAjustes(v, recargar) {
           recargar();
         }
       } else if (b.dataset.accion === 'forzar-actualizacion') {
+        if (esNativo) {
+          b.textContent = 'Buscando...';
+          const hay = await buscarApkNuevo();
+          b.innerHTML = `${I('actualizar')} Buscar actualización`;
+          if (!hay) estado(hay === false ? 'Ya tienes la última versión.' : 'No pude revisar: ¿tienes internet?');
+          return;
+        }
         b.textContent = 'Actualizando...';
         await forzarActualizacion();
       } else if (b.dataset.accion === 'csv') {
@@ -278,6 +297,7 @@ function montarAjustes(v, recargar) {
     try {
       avisoAjustes = await Exportar.restaurar(f);
       await cargarUnidad(); // el respaldo trae su propia unidad
+      await Recordatorios.programar(); // la racha y los ajustes de avisos vienen en el respaldo
       recargar();
     } catch (e) {
       estado(e.message);
@@ -316,7 +336,40 @@ async function forzarActualizacion() {
   location.reload();
 }
 
+// "1.10.0" vs "1.9.2" → 1 (mayor), 0 (igual) o -1 (menor), comparando número por número
+function compararVersiones(x, y) {
+  const a = x.split('.').map(Number), b = y.split('.').map(Number);
+  for (let i = 0; i < Math.max(a.length, b.length); i++) {
+    if ((a[i] || 0) !== (b[i] || 0)) return (a[i] || 0) > (b[i] || 0) ? 1 : -1;
+  }
+  return 0;
+}
+
+// En el APK las versiones nuevas llegan como APK: revisamos la última publicada en GitHub.
+// Devuelve true si hay una nueva (y muestra el aviso), false si no, null si no se pudo revisar.
+async function buscarApkNuevo() {
+  try {
+    const r = await fetch(`https://api.github.com/repos/${REPO}/releases/latest`, { cache: 'no-store' });
+    if (!r.ok) return null;
+    const rel = await r.json();
+    const ultima = String(rel.tag_name || '').replace(/^v/, '');
+    const apk = rel.assets?.find((a) => a.name.endsWith('.apk'));
+    if (!apk || compararVersiones(ultima, APP_VERSION) <= 0) return false;
+    const aviso = document.getElementById('aviso-actualizacion');
+    aviso.querySelector('span').textContent = `Hay una versión nueva (${ultima}).`;
+    const btn = document.getElementById('btn-actualizar');
+    btn.textContent = 'Descargar';
+    // Abrir una dirección de fuera hace que Android la abra en el navegador, que descarga el APK
+    btn.onclick = () => { location.href = apk.browser_download_url; };
+    aviso.hidden = false;
+    return true;
+  } catch {
+    return null;
+  }
+}
+
 function registrarSW() {
+  if (esNativo) return; // dentro del APK los archivos ya vienen incluidos
   if (!('serviceWorker' in navigator)) return;
   const aviso = document.getElementById('aviso-actualizacion');
   // Si la página ya estaba controlada, cualquier service worker nuevo es una actualización.
@@ -362,6 +415,10 @@ async function iniciar() {
   actualizarRed();
   registrarSW();
   mostrar(location.hash.slice(1) || 'entrenar');
+  if (esNativo) {
+    Recordatorios.iniciar();
+    if (navigator.onLine) buscarApkNuevo();
+  }
 }
 
 iniciar();

@@ -48,9 +48,20 @@ Abre http://localhost:8000.
 1. Abre el enlace de GitHub Pages en Chrome.
 2. Menú ⋮ → "Instalar app" o "Agregar a la pantalla principal".
 
+## App Android (APK) con recordatorios
+
+La misma app web va dentro de un APK hecho con [Capacitor](https://capacitorjs.com). El APK añade lo que una PWA no puede: recordatorios de Kegel que suenan con la app cerrada, vibración y pantalla encendida durante los cronómetros.
+
+- GitHub Actions (`.github/workflows/apk.yml`) compila y publica el APK en **Releases** cada vez que cambia `main`.
+- Descarga: https://github.com/JonyGelvez/app-entrenos/releases/latest (abre el `.apk` en el celular).
+- El APK guarda sus datos aparte de la PWA: para pasarlos, *Respaldar* en la PWA y *Restaurar* en el APK.
+- La firma vive en los secrets `FIRMA_KEYSTORE` (keystore en base64) y `FIRMA_CLAVE`. Siempre la misma llave, para que cada APK se instale encima del anterior sin perder datos.
+
+Para compilar en una computadora: Node 24, `npm ci`, `npm run sync` y abrir `android/` en Android Studio.
+
 ## Publicar una versión nueva
 
-1. Sube `VERSION` en `sw.js` y `APP_VERSION` en `js/app.js` (deben coincidir).
+1. Sube `VERSION` en `sw.js`, `APP_VERSION` en `js/app.js` y `version` en `package.json` (deben coincidir).
 2. Si agregas archivos nuevos, añádelos a `ARCHIVOS` en `sw.js`.
 3. Sube los cambios a `main`. Al abrir la app aparece "Actualizar"; los datos se conservan.
 
@@ -64,6 +75,9 @@ Abre http://localhost:8000.
 - `js/progreso.js`: historial, récords, gráficas, sugerencias y resumen.
 - `js/exportar.js`: CSV, respaldo y restauración.
 - `js/sonido.js`: pitidos y vibración.
+- `js/recordatorios.js`: recordatorios de Kegel, racha y rutina express (solo APK).
+- `js/nativo.js`: puente con Android (Capacitor); en el navegador queda apagado.
+- `android/`, `capacitor.config.json`, `scripts/copiar-web.mjs`: proyecto del APK.
 - `js/db.js`: base de datos local. Para cambiar su estructura, sube `DB_VERSION` y añade una migración.
 - `sw.js`: funcionamiento sin internet y actualizaciones.
 - `manifest.webmanifest`, `icons/`: instalación en el celular.

@@ -1,4 +1,6 @@
 // Pitidos con Web Audio (sin archivos de sonido) y vibración si está disponible.
+import { esNativo, Nativo } from './nativo.js';
+
 let ctx = null;
 
 function contexto() {
@@ -30,6 +32,8 @@ export function pitido({ frecuencia = 880, duracion = 0.15, volumen = 0.3, retra
 }
 
 export function vibrar(patron) {
+  // En el APK vibra Android directamente; en el navegador, la API web
+  if (esNativo) { Nativo().vibrar({ patron: [].concat(patron) }).catch(() => {}); return; }
   try { navigator.vibrate?.(patron); } catch { /* sin vibración */ }
 }
 
