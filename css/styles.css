@@ -368,3 +368,12 @@ svg.i { width: 1.15em; height: 1.15em; fill: none; stroke: currentColor; stroke-
 .record svg.i { color: var(--accent); }
 .chip.borrar { color: var(--muted); }
 .chip.borrar[data-confirmar=si] { border-color: var(--danger); color: var(--danger); }
+
+/* Mover ejercicios dentro del entreno (v1.4.1) */
+.ej > .fila:first-child { margin-bottom: 6px; gap: 8px; }
+.ej > .fila:first-child h2 { margin: 0; }
+.ej-botones { display: flex; gap: 6px; flex-shrink: 0; }
+.ej-botones .mini { min-width: 40px; padding: 0 8px; }
+.mini:disabled { opacity: .3; cursor: default; }
+.card.ej { transition: border-color .6s, box-shadow .6s; }
+.card.ej.recien-movido { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
