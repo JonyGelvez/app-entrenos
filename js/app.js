@@ -10,7 +10,7 @@ import * as Exportar from './exportar.js';
 import { desbloquearAudio } from './sonido.js';
 import { cargarUnidad, cambiarUnidad, uPeso } from './unidades.js';
 
-export const APP_VERSION = '1.4.0';
+export const APP_VERSION = '1.4.1';
 
 let vista = document.getElementById('vista');
 const titulo = document.getElementById('titulo');

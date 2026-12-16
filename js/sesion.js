@@ -226,7 +226,8 @@ export async function vistaSesion(id) {
   const series = await seriesDeSesion(id);
   const activa = !ses.fin;
 
-  const bloques = await Promise.all(ses.ejercicios.map(async (ejId) => {
+  const total = ses.ejercicios.length;
+  const bloques = await Promise.all(ses.ejercicios.map(async (ejId, pos) => {
     const ej = ejercicios.get(ejId) || { nombre: 'Ejercicio borrado', tipo: 'reps', usaPeso: true };
     const suyas = series.filter((s) => s.ejercicioId === ejId);
     const prev = await anterior(ejId, id);
@@ -262,7 +263,11 @@ export async function vistaSesion(id) {
       <section class="card ej" data-ej="${ejId}">
         <div class="fila">
           <h2>${esc(ej.nombre)}</h2>
-          <button class="mini" data-accion="quitar-ej" aria-label="Quitar ejercicio">${I('x')}</button>
+          <div class="ej-botones">
+            <button class="mini" data-accion="mover-ej" data-dir="-1" aria-label="Subir ejercicio" ${pos === 0 ? 'disabled' : ''}>${I('arriba')}</button>
+            <button class="mini" data-accion="mover-ej" data-dir="1" aria-label="Bajar ejercicio" ${pos === total - 1 ? 'disabled' : ''}>${I('abajo')}</button>
+            <button class="mini" data-accion="quitar-ej" aria-label="Quitar ejercicio">${I('x')}</button>
+          </div>
         </div>
         ${ej.repsMax ? `<p class="anterior">Objetivo: ${ej.repsMin}${ej.repsMax !== ej.repsMin ? `-${ej.repsMax}` : ''} reps</p>` : ''}
         ${tiempo && ej.objetivoSeg ? `<p class="anterior">Objetivo: ${ej.objetivoSeg} s</p>` : ''}
@@ -515,6 +520,28 @@ export function montarSesion(vista, id, recargar) {
         b.innerHTML = I('stop');
         b.classList.add('activo');
         avisoCorto();
+      }
+      return;
+    }
+
+    if (accion === 'mover-ej') {
+      // Intercambia el ejercicio con el de arriba o el de abajo. El orden vive en
+      // ses.ejercicios (un arreglo de ids), así que basta con cambiar dos posiciones.
+      const s = await ses();
+      const ejId = bloque.dataset.ej;
+      const i = s.ejercicios.indexOf(ejId);
+      const j = i + Number(b.dataset.dir);
+      if (i < 0 || j < 0 || j >= s.ejercicios.length) return;
+      [s.ejercicios[i], s.ejercicios[j]] = [s.ejercicios[j], s.ejercicios[i]];
+      await guardar('sesiones', s);
+      // Que el ejercicio movido quede en el mismo lugar de la pantalla (la vista "lo sigue")
+      const yAntes = bloque.getBoundingClientRect().top;
+      await recargar();
+      const movido = document.querySelector(`.card.ej[data-ej="${CSS.escape(ejId)}"]`);
+      if (movido) {
+        window.scrollBy(0, movido.getBoundingClientRect().top - yAntes);
+        movido.classList.add('recien-movido');
+        setTimeout(() => movido.classList.remove('recien-movido'), 700);
       }
       return;
     }
